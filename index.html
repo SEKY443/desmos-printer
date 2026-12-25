@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval';
+    worker-src 'self' blob:;
+    connect-src 'self' https://cdn.jsdelivr.net data: blob:;
+    img-src 'self' data: blob:;
+    media-src 'self' blob:;
+    style-src 'self' 'unsafe-inline';
+    font-src 'self' data:;
+    object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="description" content="Turn anime pictures into Desmos equations, right in your browser. Custom-trained neural networks find the pen lines; every stroke becomes lines and parabolas you can paste into Desmos." />
+  <title>Desmos Printer · image to Desmos equations</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/calculator.css" />
+  <link rel="stylesheet" href="css/device.css" />
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+  <main class="device">
+    <!-- the brand, printed on the calculator body like a maker's name above the screen -->
+    <div class="brand-plate">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="8" />
+        <path d="M6 22c4-12 8-12 10-6s6 6 10-6" />
+      </svg>
+      <h1 class="wordmark">Desmos <span>Printer</span></h1>
+      <span class="solar" aria-hidden="true"></span>
+    </div>
+    <!-- ===== the screen: the graph (graph.js draws the exported Desmos equations), the answer line, on-screen panels ===== -->
+    <section id="screen" class="screen" aria-label="Screen">
+      <!-- the main screen: the graph; pictures (compare view, crop, video) appear over it, never on the side LCD. No words or keys
+           here (only the zoom keys, as Desmos has them): everything to read or press is on the green screen -->
+      <div class="main">
+        <div id="calc" class="calc"></div>
+        <div class="overlay">
+          <div id="preview" class="preview" aria-label="SVG preview"></div>
+        <div id="crop-editor" class="crop-editor" hidden>
+          <div id="crop-stage" class="crop-stage">
+            <img id="crop-img" alt="Image to crop" />
+            <div id="crop-box" class="crop-box" data-h="move">
+              <span data-h="nw"></span><span data-h="n"></span><span data-h="ne"></span><span data-h="e"></span>
+              <span data-h="se"></span><span data-h="s"></span><span data-h="sw"></span><span data-h="w"></span>
+            </div>
+          </div>
+        </div>
+        <div id="timelapse-out" class="timelapse-out" hidden>
+          <video id="timelapse-video" playsinline muted loop></video>
+        </div>
+        </div>
+      </div>
+      <div class="side lcd">
+      <div class="answer">
+        <div class="lcd-head"><span id="engine-info">Status</span><span id="badge" class="badge" data-kind="idle">Idle</span></div>
+        <p id="status" class="status" role="status"></p>
+      </div>
+      <div class="panels">
+        <p id="graph-hint" class="lcd-hint" hidden>Click: select<br />Shift + drag: box<br />Delete: remove</p>
+        <!-- the object selected on the graph (click it): edit or delete it; edits go into the exported State -->
+        <div id="sel" class="sel-panel" hidden>
+          <p id="sel-info" class="sel-info"></p>
+          <div class="sel-row">
+            <label for="sel-color">Colour</label><input id="sel-color" type="color" />
+            <label for="sel-width" class="sel-width-l">Width</label><input id="sel-width" type="number" min="0" max="40" step="0.5" />
+          </div>
+          <label for="sel-latex" class="sel-latex-l" title="One piece per line, in plain maths: ² ³ or ^ for powers, (top)/(bottom) for a division, {a ≤ x ≤ b} limits a piece. B(a, b, c, d, t) is a Bézier curve, t from 0 to 1.">Equations</label>
+          <textarea id="sel-latex" rows="3" spellcheck="false"></textarea>
+          <p id="sel-error" class="status error" role="status"></p>
+          <div class="row">
+            <button id="sel-apply" type="button" class="primary small">Apply</button>
+            <button id="sel-delete" type="button" class="small danger" title="Delete (Delete key)">Delete</button>
+            <button id="sel-undo" type="button" class="small" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+            <button id="sel-close" type="button" class="small" title="Deselect (Esc)">Close</button>
+          </div>
+        </div>
+        <!-- Hatch / Tone: which lightness gets which tone (drag a step; double-click: automatic) -->
+        <div id="tone-curve" class="tone-curve" hidden>
+          <div class="tc-head"><span>Shading curve</span><button id="tc-reset" type="button" class="small" title="Back to the automatic curve">Auto</button></div>
+          <canvas id="tc-canvas" aria-label="Shading curve: drag a step left or right to change which lightness becomes black, 30 %, 20 %, 10 % or white"></canvas>
+          <div class="tc-scale"><span>dark</span><span>light</span></div>
+        </div>
+        <div id="gen" class="gen" hidden>
+          <div id="check" class="check-bar" hidden>
+            <span id="match" class="match" role="status"></span>
+            <button id="lasso" type="button" class="ghost small" aria-pressed="false">Circle an area</button>
+            <button id="marks-toggle" type="button" class="ghost small" aria-pressed="false">Show marks</button>
+          </div>
+          <div id="region-actions" class="region-actions" hidden>
+            <span>Selected area:</span>
+            <button id="region-delete" type="button" class="ghost small danger">Delete shapes here</button>
+            <button id="region-cancel" type="button" class="ghost small">Cancel</button>
+          </div>
+        </div>
+        <div id="manual-copy" class="manual-copy" hidden>
+          <label for="manual-copy-text" id="manual-copy-label"></label>
+          <textarea id="manual-copy-text" rows="2" readonly></textarea>
+        </div>
+      </div>
+      <!-- every switch and dial is on the screen, the keypad has keys only. A switch that is on is printed in reverse; a dial
+           shows only while it does something (draw.js) -->
+      <div class="switches" role="group" aria-label="Switches">
+        <label class="switch"><input id="o-fill" type="checkbox" checked /> Fills</label>
+        <label class="switch"><input id="o-stroke" type="checkbox" checked /> Strokes</label>
+        <label class="switch"><input id="o-text" type="checkbox" checked /> Text</label>
+        <label class="switch"><input id="o-grid" type="checkbox" checked /> Grid</label>
+        <label class="switch" title="Only the dark lines (black, grey and dark-coloured ink); light and bright coloured lines (pink hair strands, pale outlines) are left out, for a cleaner drawing"><input id="o-dark" type="checkbox" /> Dark</label>
+        <label class="switch" title="Ink blocks join the lines: a colour block of a line's ink colour that runs along it becomes part of the line (mends broken lines, drops doubled edges)"><input id="o-absorb" type="checkbox" checked /> Ink</label>
+        <label class="switch" title="Twice: the line model reads its own lines a second time. Joins faint, broken lines, but draws more stray ones; try it when a pale picture loses lines"><input id="fn-twice" type="checkbox" /> Twice</label>
+        <label class="switch" title="Detail: for Curves. Where the picture is full of detail (eyes, hair, lace) fine, short lines are kept apart; where it is calm, lines are joined and faint stray ones left out"><input id="fn-detail" type="checkbox" checked /> Detail</label>
+        <label class="switch" title="Eye boost: eyes, hair, lace and other places full of detail are read a second time, enlarged and sharpened, for more fine lines (20 to 35 s the first time)"><input id="fn-eyes" type="checkbox" /> Eye boost</label>
+        <label class="switch" title="Eye detail: with Hatch, Tone or lines only, the eyes keep their colour blocks, under the lines"><input id="eye-detail" type="checkbox" /> Eye detail</label>
+      </div>
+      <div class="dials" role="group" aria-label="Dials">
+        <div class="dial" title="Smooths compression blocks out of the picture before the line model reads it (0 off, 3 strongest)"><label for="fn-jpeg">Jpeg</label><input id="fn-jpeg" type="range" min="0" max="3" step="1" value="2" /><output for="fn-jpeg">2</output></div>
+        <div class="dial" title="How much is tidied away from the traced lines: second passes beside a line, specks (0 keeps everything, 4 the tidiest)"><label for="fn-clean">Clean</label><input id="fn-clean" type="range" min="0" max="4" step="1" value="2" /><output for="fn-clean">2</output></div>
+        <div class="dial" title="How different neighbouring colours may be and still merge into one block: 0 keeps fine shading and texture, higher gives fewer, flatter blocks"><label for="lo-smooth">Smooth</label><input id="lo-smooth" type="range" min="0" max="8" step="1" value="2" /><output for="lo-smooth">2</output></div>
+        <div class="dial" title="For the ink key: how thick a colour block of a line's own ink may be and still join the line"><label for="o-absorb-size">Ink</label><input id="o-absorb-size" type="range" min="1" max="10" step="1" value="5" /><output for="o-absorb-size">5</output></div>
+        <div class="dial" title="For the dark key: 1 leaves out only very pale lines, 5 keeps only black and grey ones"><label for="o-dark-level">Dark</label><input id="o-dark-level" type="range" min="1" max="5" step="1" value="2" /><output for="o-dark-level">2</output></div>
+        <div class="dial" title="For the hatch key: how thick the hatching lines are"><label for="lo-weight">Hatch</label><input id="lo-weight" type="range" min="1" max="5" step="1" value="2" /><output for="lo-weight">2</output></div>
+      </div>
+      <!-- cropping: in place of the switches and dials while the frame is on the picture -->
+      <div id="crop-panel" class="video-opts" hidden>
+        <div class="lcd-head"><span>Crop</span><span id="crop-dims"></span></div>
+        <p class="lcd-hint">Drag the frame or its corners. Drag outside it for a new one.</p>
+        <div class="row lcd-row"><button id="crop-apply" type="button" class="primary small">Apply</button><button id="crop-cancel" type="button" class="ghost small">Cancel</button></div>
+      </div>
+      <!-- the video's own options: they take the place of the drawing's switches and dials while a video is on the screen -->
+      <div id="video-opts" class="video-opts" hidden>
+        <div class="lcd-head"><span>Video</span></div>
+        <div class="switches" role="group" aria-label="Video switches">
+          <label class="switch" title="Shows below the drawing, step by step, what is being drawn and the function that draws it, like the list in Desmos"><input id="v-functions" type="checkbox" /> Functions</label>
+        </div>
+        <div class="dials" role="group" aria-label="Video dials">
+          <div class="dial" title="How long the video is, in seconds"><label for="v-length">Length</label><input id="v-length" type="range" min="10" max="120" step="5" value="30" /><output for="v-length">30</output></div>
+          <div class="dial" title="10: every function flashes by as it is drawn. Lower: only so many a second, easier to read" hidden><label for="v-pace">Pace</label><input id="v-pace" type="range" min="1" max="10" step="1" value="10" /><output for="v-pace">10</output></div>
+          <div class="dial" title="How many functions are on the screen at once" hidden><label for="v-rows">Rows</label><input id="v-rows" type="range" min="2" max="6" step="1" value="4" /><output for="v-rows">4</output></div>
+        </div>
+        <p class="lcd-hint">Click the video: pause, play</p>
+        <div class="row lcd-row"><button id="timelapse-save" type="button" class="primary small">Save</button><button id="timelapse-close" type="button" class="ghost small">Close</button></div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ===== the keys ===== -->
+    <section class="keypad" aria-label="Keys">
+      <!-- the keys, as on a pocket calculator: one grid of equal keys, those that belong together in a printed frame with its
+           name on it, and PRINT tall in the lower right corner where Enter is. A key that does not apply now is dimmed, never removed. -->
+      <div class="keys">
+        <div class="kgroup kg-image" role="group" aria-label="Image" data-legend="image">
+          <label id="drop" class="key drop ka-open" for="file" tabindex="0" aria-describedby="drop-hint" title="Click, drop or paste an image (PNG, JPG, WebP or SVG)">
+            <img id="src" alt="Selected image" hidden />
+            <span id="drop-hint" class="drop-hint">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+              <strong>Open</strong>
+              <span>drop · paste</span>
+            </span>
+            <span class="drop-change">Change</span>
+          </label>
+          <input id="file" type="file" accept="image/*,.svg" hidden />
+          <button id="import-svg" type="button" class="ka-import" title="Import an SVG file of your own: its shapes become Desmos equations as they are, without tracing (up to 8 MB)">Import SVG</button>
+          <input id="file-svg" type="file" accept=".svg,image/svg+xml" aria-label="SVG file to import" hidden />
+          <div id="crop-bar" class="crop-bar" hidden>
+            <button id="crop-edit" type="button" class="ka-crop">Crop</button>
+            <button id="crop-reset" type="button" class="ka-full" hidden>Full</button>
+          </div>
+        </div>
+        <div class="kgroup kg-lines" role="radiogroup" aria-label="Lines" data-legend="lines">
+          <label class="key ka-curves" title="Real lines in Desmos"><input type="radio" name="lo-lines" value="curves" /> Curves</label>
+          <label class="key ka-brush" title="Tapered, drawn as fills"><input type="radio" name="lo-lines" value="brush" checked /> Brush</label>
+        </div>
+        <div class="kgroup kg-shade" role="radiogroup" aria-label="Shading" data-legend="shading">
+          <label class="key ka-colour" title="Flat colour blocks"><input type="radio" name="lo-shade" value="colour" checked /> Colour</label>
+          <label class="key ka-hatch" title="Parallel lines, like a manga draft"><input type="radio" name="lo-shade" value="hatch" /> Hatch</label>
+          <label class="key ka-chatch" title="Screentone: manga dot tone for the mid tones, solid black for the darkest"><input type="radio" name="lo-shade" value="tone" /> Tone</label>
+        </div>
+        <div class="kgroup kg-check" role="group" aria-label="Check" data-legend="check">
+          <span class="copy ka-compare"><button id="compare" type="button" disabled title="Compare the drawing with the image now: marks the areas where it differs most. Circle an area to delete its shapes.">Compare</button></span>
+        </div>
+        <div class="kgroup kg-export" role="group" aria-label="Export" data-legend="export">
+          <span class="copy ka-state"><button id="copy-state" type="button" disabled title="Take the drawing to Desmos: this copies it; on desmos.com/calculator click an empty equation line and paste">To Desmos</button><span class="tip" role="status"></span></span>
+          <span class="copy ka-link"><button id="copy-link" type="button" disabled>Link</button><span class="tip" role="status"></span></span>
+          <button id="dl-svg" type="button" class="ka-svg" disabled title="Download the drawing as an SVG file">Save SVG</button>
+          <span class="copy ka-video"><button id="make-video" type="button" disabled title="Make a time-lapse video of what the graph shows now (edits, view and grid included)">Video</button></span>
+        </div>
+        <button id="stop" type="button" class="ka-stop" title="Stop the drawing being made" hidden>Stop</button>
+        <button id="run" type="button" class="primary big ka-print">Print</button>
+      </div>
+    </section>
+  </main>
+
+
+
+  <footer class="foot">
+    <a href="https://github.com/SEKY443/desmos-printer" target="_blank" rel="noopener">Source</a> ·
+    Equations for <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Desmos</a>, not affiliated with it
+  </footer>
+</body>
+</html>

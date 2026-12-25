@@ -1,0 +1,93 @@
+/* the LCD's dot-matrix type: Silkscreen (SIL Open Font License 1.1, fonts/Silkscreen-OFL.txt), bundled with the page.
+   Its pixel grid is 8 px: it is only used at whole multiples of 8 (16, 24 px), so every dot stays square and crisp. */
+@font-face { font-family: "Silkscreen"; src: url("../fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Silkscreen"; src: url("../fonts/Silkscreen-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+/* Graphing-calculator theme, loaded after style.css: the colours (dark plastic body, green-grey LCD, yellow key),
+   the dot-matrix LCD type and the look of buttons as physical keys. The layout is in device.css. */
+
+:root {
+  --body-hi: #34383d; --body-lo: #1d1f22;          /* plastic */
+  --bezel: #121416;                                /* screen frame */
+  --lcd: #c3ceaf; --lcd-dim: #b3bf9d;              /* liquid crystal */
+  --ink: #1d2617; --ink-soft: #4a573e;             /* LCD pixels */
+  --key: #3a3f46; --key-hi: #4a5058; --key-lo: #16181b; --key-ink: #eef0f2;
+  --key-2nd: #e2b13c; --key-2nd-ink: #1b1a14;      /* the yellow key */
+  --key-alpha: #5c8fd6;
+  --err-ink: #8c1d14;
+
+  /* style.css tokens, pointed at the calculator palette (the LCD is always "light": it is a screen, not a theme) */
+  --bg: var(--body-lo); --card: var(--lcd); --sunk: var(--lcd-dim); --text: var(--ink); --muted: var(--ink-soft);
+  --line: color-mix(in srgb, var(--ink) 35%, transparent); --accent: var(--ink); --accent-ink: var(--lcd);
+  --ok: #1f5d2c; --err: var(--err-ink);
+  --radius: 16px;
+  color-scheme: light;
+  accent-color: var(--ink);
+  --lcd-font: "Silkscreen", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+body {
+  background: radial-gradient(120% 80% at 50% 0%, var(--body-hi), var(--body-lo) 70%) fixed, var(--body-lo);
+  color: var(--key-ink);
+}
+
+/* ---------- brand plate ---------- */
+.logo rect { fill: var(--key-2nd); }
+.logo path { stroke: var(--key-2nd-ink); }
+
+/* ---------- Desmos ---------- */
+.calc { font-family: initial; } /* Desmos keeps its own type */
+
+/* drop zone: a dotted frame drawn in LCD pixels */
+.drop { border: 2px dashed var(--ink); border-radius: 4px; background: rgb(0 0 0 / .04); }
+.drop:hover, .drop:focus-visible, .drop.over { background: rgb(0 0 0 / .08); border-color: var(--ink); }
+.drop-hint svg { stroke: var(--ink); }
+.drop-change { background: var(--ink); color: var(--lcd); border-color: var(--ink); border-radius: 2px; }
+.drop img { border-radius: 2px; filter: saturate(.92); }
+
+/* ---------- physical keys ---------- */
+button:not(.calc *) {
+  background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); border: 0; border-radius: 8px;
+  box-shadow: 0 3px 0 var(--key-lo), 0 4px 8px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .12);
+  letter-spacing: .04em; transition: translate .05s, box-shadow .05s, filter .15s;
+}
+button:not(.calc *):hover:not(:disabled) { filter: brightness(1.12); border-color: transparent; }
+button:not(.calc *):active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 var(--key-lo), inset 0 1px 0 rgb(255 255 255 / .08); }
+button:not(.calc *):focus-visible { outline: 2px solid var(--key-2nd); outline-offset: 3px; }
+button:not(.calc *).ghost { background: linear-gradient(var(--key-hi), var(--key)); }
+button:not(.calc *).primary {
+  background: linear-gradient(#f0c454, var(--key-2nd)); color: var(--key-2nd-ink); font-weight: 700; text-transform: uppercase;
+  box-shadow: 0 3px 0 #8f6c17, 0 4px 10px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .35);
+}
+button:not(.calc *).primary:active:not(:disabled) { box-shadow: 0 1px 0 #8f6c17; }
+button:not(.calc *).danger { color: #ffb3ab; }
+button:not(.calc *)[aria-pressed="true"] { background: linear-gradient(#6f9fe0, var(--key-alpha)); color: #0b1628; }
+
+/* form controls on the LCD */
+select:not(.calc *), input[type="number"]:not(.calc *), textarea:not(.calc *) {
+  background: rgb(255 255 255 / .25); color: var(--ink); border: 2px solid var(--ink) !important; border-radius: 2px !important;
+}
+
+/* status: the calculator's answer line, with a blinking cursor */
+.status { color: var(--ink); font-size: .82rem; }
+.status:not(:empty)::after { content: "\2588"; margin-inline-start: .2em; animation: lcd-blink 1s steps(1) infinite; }
+.status.error { color: var(--err-ink); }
+@keyframes lcd-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .status:not(:empty)::after { animation: none; } }
+
+/* previews and stats on the LCD */
+.preview { border: 2px solid var(--ink); border-radius: 3px; }
+.region-actions { background: rgb(0 0 0 / .06); border: 2px dashed var(--ink); border-radius: 3px; }
+.tip { background: var(--ink); color: var(--lcd); border-radius: 2px; }
+
+/* ---------- drawing stats ---------- */
+.stats { color: var(--ink-soft); font-size: .74rem; }
+.calc { border: 2px solid var(--ink); border-radius: 3px; }
+
+/* ---------- footer ---------- */
+.foot { color: #8d939b; }
+.foot a { color: #c9ced4; }
+a { color: var(--ink); }
+.foot a { color: inherit; }
+button:not(.calc *) { font-size: 16px; font-weight: 700; }
+.foot { font: 12px/1.6 var(--key-font, system-ui, sans-serif); text-align: center; letter-spacing: .01em; } /* small plain type, centred under the calculator */

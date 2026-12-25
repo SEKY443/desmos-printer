@@ -1,0 +1,6 @@
+/models/
+node_modules/
+.DS_Store
+*.local.md
+.claude/
+__pycache__/

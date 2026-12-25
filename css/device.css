@@ -1,0 +1,314 @@
+/* Layout: the page is one graphing calculator, compact like a real one. The screen on top: the main screen (Desmos,
+   with pictures such as the compare view, the crop editor and the video shown over it) and a monochrome side LCD
+   with every switch and dial. The keys below.
+   The layout never moves: every key has a fixed slot. A key that does not apply right now stays in its slot, dimmed
+   or blank. Nothing on the side LCD scrolls: a dial shows only while it does something, the shading curve takes the
+   height that is left.
+   Colours come from calculator.css; the LCD keeps its dot-matrix type, the keys use the type printed on real
+   calculator keys (Helvetica Neue Bold, as on the TI-84 keypad). */
+
+:root {
+  --key-font: "Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
+}
+
+.device {
+  --screen-h: clamp(470px, 60vh + 40px, 680px);
+  --key-h: 2.45rem;
+  max-inline-size: 1020px; margin: 1.2rem auto 1.2rem; padding: .7rem .8rem 1.1rem;
+  display: grid; gap: .7rem;
+  /* the calculator body */
+  background: linear-gradient(170deg, #3a3e44, #26292d 60%, #202326);
+  border-radius: 22px 22px 34px 34px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .5);
+}
+
+/* ---------- the screen: main screen | side LCD, one fixed height ---------- */
+.screen {
+  display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 8px;
+  block-size: calc(var(--screen-h) + 20px); padding: 10px; border-radius: 14px;
+  background: var(--bezel); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .05), inset 0 4px 12px rgb(0 0 0 / .6);
+}
+.main { position: relative; min-block-size: 0; border-radius: 5px; overflow: hidden; }
+.main .calc { block-size: 100%; min-block-size: 0; border: 0; border-radius: 0; }
+
+/* pictures appear over Desmos on the main screen */
+.overlay {
+  position: absolute; inset: 0; z-index: 5; display: none; place-items: center; gap: .5rem; padding: .6rem;
+  background: rgb(255 255 255 / .96); color: #1b1d20; container-type: size;
+  font: 13px/1.35 var(--key-font);
+}
+.screen:has(.stage.lasso-on, .stage:not(.marks-off), #region-actions:not([hidden]), #crop-editor:not([hidden]), #timelapse-out:not([hidden])) .overlay { display: grid; }
+.overlay > * { grid-area: 1 / 1; margin: 0; max-inline-size: 100%; max-block-size: 100%; }
+/* the compare view: only while marks are shown or an area is being circled */
+.overlay .preview { display: none; inline-size: 100%; block-size: 100%; aspect-ratio: auto; padding: 0; border: 0; background: transparent; place-items: center; }
+.screen:has(.stage.lasso-on, .stage:not(.marks-off), #region-actions:not([hidden])) .preview { display: grid; }
+.overlay .stage { inline-size: min(100cqw - 1.2rem, calc(var(--ar, 1.333) * (100cqh - 1.2rem))); margin: 0; }
+.overlay .crop-editor { display: grid; gap: .4rem; justify-items: center; inline-size: 100%; }
+.overlay .crop-editor[hidden], .overlay .timelapse-out[hidden] { display: none; }
+.overlay .crop-stage { inline-size: fit-content; max-inline-size: 100%; }
+.overlay .crop-stage img { inline-size: auto; max-inline-size: 100%; max-block-size: calc(100cqh - 1.5rem); }
+.overlay .timelapse-out { display: grid; gap: .4rem; justify-items: center; }
+.overlay .timelapse-out video { max-inline-size: 100%; max-block-size: calc(100cqh - 1.2rem); border-radius: 4px; background: #fff; border: 1px solid #d5d5d5; box-shadow: 0 1px 4px rgb(0 0 0 / .18); cursor: pointer; }
+.overlay .row { justify-content: center; }
+.overlay .hint, .overlay a { color: #1b1d20; }
+
+/* ---------- the side LCD: monochrome, text only ---------- */
+.lcd {
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / .035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / .03) 0 1px, transparent 1px 3px),
+    radial-gradient(130% 100% at 50% 40%, var(--lcd), var(--lcd-dim));
+  color: var(--ink); font-family: var(--lcd-font);
+}
+.lcd, .lcd * { font-size: 16px; line-height: 24px; letter-spacing: 0; }
+/* one ink, like a real calculator screen: no soft grey, no green or red text (errors are told by the ERROR badge) */
+.lcd { --ink-soft: var(--ink); --muted: var(--ink); --ok: var(--ink); --err: var(--ink); --err-ink: var(--ink); }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-block-size: 0; border-radius: 5px; overflow: hidden; }
+.answer { display: grid; gap: .3rem; padding: .5rem 0; margin-inline: .6rem; border-block-end: 2px solid var(--ink); } /* inset: its rule as long as the others */
+.answer .status { margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.answer .status:empty::before { content: "Open an image, then press Print"; color: var(--ink-soft); }
+/* header: the panel's name and the state badge (inverse LCD pixels) */
+.lcd-head { display: flex; justify-content: space-between; align-items: center; padding-block-end: .2rem; border-block-end: 2px solid var(--ink); text-transform: uppercase; }
+.badge { padding: 0 .35rem; background: var(--ink); color: var(--lcd); }
+.badge[data-kind="idle"] { background: transparent; color: var(--ink-soft); box-shadow: inset 0 0 0 2px var(--ink-soft); }
+.badge[data-kind="err"] { background: var(--err-ink); }
+.panels { display: grid; align-content: start; gap: .5rem; margin: .4rem .6rem; min-block-size: 0; overflow: hidden; container-type: size; }
+#gen:not(:has(> :not([hidden]))) { display: none; }
+.panels > * { margin: 0; }
+.panels .gen { margin: 0; }
+.panels .region-actions, .panels .check-bar { gap: .35rem; }
+/* while a video is made or shown, its own options stand where the drawing's are */
+.video-opts { margin-block-start: .4rem; }
+.video-opts[hidden] { display: none; }
+.video-opts .lcd-head { margin-inline: .6rem; padding-block: .2rem; border-block-start: 2px solid var(--ink); }
+.video-opts .switches { border-block-start: 0; }
+.side:has(> .video-opts:not([hidden])) > :is(.switches, .dials), .side:has(> .video-opts:not([hidden])) :is(.tone-curve, #graph-hint, .gen) { display: none; }
+.side:has(> #crop-panel:not([hidden])) > #video-opts { display: none; }
+.lcd-hint { margin: 0; font-size: 16px; line-height: 1.35; text-transform: uppercase; color: var(--ink); }
+.video-opts .lcd-hint, .video-opts .lcd-row { margin: .4rem .6rem; }
+.lcd-hint[hidden], .side:has(#check:not([hidden]), #tone-curve:not([hidden]), #manual-copy:not([hidden])) #graph-hint, .side.selecting #graph-hint { display: none; }
+/* the switches: words on the screen, printed in reverse when on (like a TI's mode screen) */
+.switches { display: flex; flex-wrap: wrap; gap: 2px .3rem; margin-inline: .6rem; padding-block: .3rem; border-block-start: 2px solid var(--ink); }
+.switch { position: relative; padding: 0 .2rem; text-transform: uppercase; cursor: pointer; user-select: none; }
+.side.lcd .switch input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch:has(input:checked) { background: var(--ink); color: var(--lcd); }
+.switch:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.switch:has(input:focus-visible) { outline: 2px dashed var(--ink); outline-offset: 1px; }
+.switch:has(input:disabled) { opacity: .4; }
+.side.lcd .switch input:disabled { cursor: not-allowed; }
+/* the dials, always at the foot of the LCD: name, a bar of LCD pixels, number (--filled is kept by draw.js) */
+.dials { display: grid; gap: .1rem; margin-inline: .6rem; padding-block: .35rem .45rem; border-block-start: 2px solid var(--ink); }
+.dial { display: grid; grid-template-columns: 7ch minmax(0, 1fr) 2ch; align-items: center; gap: .4rem; }
+.dial label { text-transform: uppercase; }
+.dial label, .dial output { line-height: 20px; }
+.dial output { text-align: end; }
+.dial[hidden] { display: none; }
+.side.lcd .dial input { appearance: none; inline-size: 100%; min-inline-size: 0; block-size: 20px; margin: 0; padding: 0; border: 0; background: transparent; cursor: ew-resize; }
+.side.lcd .dial input:focus-visible { outline: 2px dashed var(--ink); outline-offset: 1px; }
+.dial input::-webkit-slider-runnable-track { block-size: 10px; box-sizing: border-box; border: 2px solid var(--ink); background: linear-gradient(to right, var(--ink) var(--filled), transparent var(--filled)); }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; inline-size: 8px; block-size: 18px; margin-block-start: -6px; border: 0; border-radius: 0; background: var(--ink); }
+.dial input::-moz-range-track { block-size: 10px; box-sizing: border-box; border: 2px solid var(--ink); background: transparent; }
+.dial input::-moz-range-progress { block-size: 10px; background: var(--ink); }
+.dial input::-moz-range-thumb { inline-size: 8px; block-size: 18px; border: 0; border-radius: 0; background: var(--ink); }
+/* buttons on the LCD are made of LCD pixels: one ink, a 2 px frame, the pixel type; pressed (or the main action) they
+   print in reverse. The keys outside the screen keep their own look */
+.side.lcd button, .side.lcd button.ghost, .side.lcd button.primary, .side.lcd button.danger, .side.lcd button.small {
+  font: 16px/1 var(--lcd-font); text-transform: uppercase; letter-spacing: 0;
+  min-block-size: 0; padding: .3rem .45rem; border: 2px solid var(--ink); border-radius: 0;
+  background: transparent; color: var(--ink); box-shadow: none; filter: none; translate: none;
+}
+.side.lcd button.primary, .side.lcd button[aria-pressed="true"],
+.side.lcd button:hover:not(:disabled), .side.lcd button:active:not(:disabled) { background: var(--ink); color: var(--lcd); border-color: var(--ink); filter: none; }
+.side.lcd button.primary:hover:not(:disabled) { background: transparent; color: var(--ink); }
+.side.lcd button:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
+.side.lcd button:disabled { border-style: dashed; opacity: .55; }
+/* a row of LCD buttons shares the width; the editor's four actions sit two by two */
+.side.lcd .row:not([hidden]), .side.lcd .check-bar:not([hidden]), .side.lcd .region-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; }
+.side.lcd .row > button, .side.lcd .check-bar > button, .side.lcd .region-actions > button { flex: 1 1 auto; margin: 0; }
+.side.lcd .sel-panel .row:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; }
+
+
+/* ---------- keys: shared ---------- */
+.keypad { display: grid; gap: .8rem; padding-inline: .1rem; }
+.key, .keypad button {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  block-size: 100%; min-block-size: var(--key-h); min-inline-size: 0; inline-size: 100%; padding: .1rem .4rem;
+  cursor: pointer; user-select: none;
+  background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); border: 0; border-radius: 7px;
+  box-shadow: 0 3px 0 var(--key-lo), 0 4px 7px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .12);
+  font: 700 14px/1.1 var(--key-font); letter-spacing: .02em; text-transform: uppercase; text-align: center;
+  transition: translate .05s, box-shadow .05s, filter .15s, opacity .15s;
+}
+.key:hover, .keypad button:hover:not(:disabled) { filter: brightness(1.12); }
+.key:active { translate: 0 2px; box-shadow: 0 1px 0 var(--key-lo), inset 0 1px 0 rgb(255 255 255 / .08); }
+.key small { font: 400 11px/1.1 var(--key-font); color: #9aa1aa; text-transform: none; }
+/* the input stays in the page for keyboards and screen readers, drawn as an LED in the key's corner */
+.key > input[type="radio"], .key > input[type="checkbox"] {
+  position: absolute; inset-block-start: 5px; inset-inline-end: 5px; margin: 0;
+  appearance: none; inline-size: 6px; block-size: 6px; border-radius: 50%;
+  background: #15171a; box-shadow: inset 0 1px 1px rgb(0 0 0 / .6); pointer-events: none;
+}
+.key > input:checked { background: var(--key-2nd); box-shadow: 0 0 5px var(--key-2nd), 0 0 2px var(--key-2nd); }
+.key:has(> input:checked) { color: var(--key-2nd); }
+.key:has(> input:focus-visible) { outline: 2px solid var(--key-2nd); outline-offset: 2px; }
+/* a key that does not apply now stays in its slot, dimmed (inert: no input) */
+.keypad button[hidden], .crop-bar[hidden] { display: flex; }
+.crop-bar, .crop-bar[hidden] { display: contents; }
+.keypad [inert], .keypad [inert] .key, .keypad [inert] button { opacity: .3; filter: grayscale(1); }
+.keypad button:disabled { opacity: .45; }
+
+/* ---------- the keypad: one grid of equal keys, in printed frames ---------- */
+.keys {
+  --gap-x: 14px; --gap-y: 25px; /* room for the frames, 6 px round their keys */
+  display: grid; gap: var(--gap-y) var(--gap-x); padding: 17px 7px 9px;
+  grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(3, var(--key-h));
+  grid-template-areas:
+    "image image lines lines lines  lines  stop"
+    "image image shade shade shade  check  print"
+    "image image export export export export print";
+}
+.kgroup { position: relative; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; }
+.kg-image { grid-area: image; } .kg-lines { grid-area: lines; } .kg-shade { grid-area: shade; }
+.kg-check { grid-area: check; } .kg-export { grid-area: export; } .ka-stop { grid-area: stop; } .ka-print { grid-area: print; }
+/* the frame, thin and light like the print on a calculator's body, its name set into the line */
+.kgroup::before { content: ""; position: absolute; inset: -7px -6px -8px; border: 1px solid #6b727b; border-radius: 9px; pointer-events: none; }
+.kgroup::after {
+  content: attr(data-legend); position: absolute; inset-block-start: -12px; inset-inline-start: 6px; padding-inline: 5px;
+  background: #292c30; color: #aab0b8; font: 700 10px/1 var(--key-font); letter-spacing: .12em; text-transform: uppercase; pointer-events: none;
+}
+.kg-image .ka-open { grid-row: 1 / -1; }
+.kg-image > .ka-import, .kg-image .crop-bar > * { grid-column: 2; }
+.kg-lines .key { grid-column: span 2; }
+.keys .copy { display: block; }
+.keys .copy button { block-size: 100%; }
+
+/* the image key stands over all rows and shows the picture that will be drawn */
+.key.drop { padding: .3rem; border-radius: 9px; display: grid; place-items: center; min-block-size: 0; }
+.key.drop:hover, .key.drop:focus-visible, .key.drop.over { background: linear-gradient(var(--key-hi), var(--key)); outline: 2px solid var(--key-2nd); outline-offset: 2px; }
+.key.drop .drop-hint { display: grid; justify-items: center; gap: .05rem; color: #9aa1aa; font: 400 11px/1.2 var(--key-font); }
+.key.drop .drop-hint strong { color: var(--key-ink); font: 700 14px/1.1 var(--key-font); }
+.key.drop .drop-hint span { font: inherit; text-transform: none; }
+.key.drop .drop-hint svg { stroke: var(--key-2nd); inline-size: 20px; block-size: 20px; margin: 0; }
+.key.drop img { max-inline-size: 100%; max-block-size: calc(3 * var(--key-h) + 2 * var(--gap-y) - .7rem); border-radius: 3px; background: #fff; }
+.key.drop .drop-change { background: var(--key-2nd); color: var(--key-2nd-ink); border: 0; border-radius: 3px; font: 700 10px/1.4 var(--key-font); inset-block-start: .25rem; inset-inline-end: .25rem; padding: 0 .35rem; }
+
+/* PRINT: the tall yellow key, two rows high, where a calculator has Enter */
+.keys #run { font-size: 20px; letter-spacing: .14em; border-radius: 9px; }
+
+/* ---------- low windows: everything still in one view ---------- */
+@media (height < 830px) and (width >= 900px) {
+  .device { --screen-h: clamp(452px, 60vh + 20px, 540px); --key-h: 2.05rem; margin-block: .3rem; padding-block: .5rem .7rem; gap: .5rem; }
+  .keys { --gap-y: 21px; padding-block: 14px 7px; }
+}
+
+/* ---------- narrower windows ---------- */
+@media (width < 900px) {
+  .screen { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 450px; block-size: calc(var(--screen-h) + 478px); }
+}
+@media (width < 640px) {
+  .device { border-radius: 0; padding: .5rem; --screen-h: 52vh; }
+  .keys {
+    grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(7, var(--key-h));
+    grid-template-areas:
+      "image image image image"
+      "image image image image"
+      "image image image image"
+      "lines lines lines lines"
+      "shade shade shade check"
+      "export export stop print"
+      "export export stop print";
+  }
+  .kg-image .ka-open { grid-column: span 2; }
+  .kg-image > .ka-import, .kg-image .crop-bar > * { grid-column: 3 / span 2; }
+  .keypad :is(.key, button) { font-size: 12.5px; }
+}
+
+/* ---------- Desmos mode (the popup drawing into a desmos.com tab): no Desmos here, the side LCD fills the screen ---------- */
+.desmos-mode .screen { grid-template-columns: 1fr; grid-template-rows: auto; block-size: auto; }
+.desmos-mode .side { block-size: 450px; }
+.desmos-mode .switch:has(#o-grid) { display: none; }
+.desmos-mode .screen .calc, .desmos-mode .main { display: none; }
+.desmos-mode .screen:has(#crop-editor:not([hidden]), #timelapse-out:not([hidden])) .main { display: block; block-size: 360px; }
+.desmos-mode .screen::before {
+  content: "Connected to your desmos.com graph: results are drawn there. Click Save in Desmos to keep them.";
+  display: block; padding: .5rem .7rem; font: 16px/24px var(--lcd-font); color: var(--lcd); background: var(--ink); border-radius: 5px;
+}
+
+/* every key uses the key type */
+button:not(.calc *) { font-family: var(--key-font); }
+
+/* the graph screen (graph.js): a canvas, and zoom keys in Desmos' corner */
+.calc { position: relative; overflow: hidden; background: #fff; }
+.graph-canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
+.graph-canvas.dragging { cursor: grabbing; }
+.graph-zoom { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; display: grid; gap: 4px; }
+.graph-zoom button {
+  inline-size: 32px; block-size: 32px; padding: 0; border-radius: 6px; font: 18px/1 Arial, Helvetica, sans-serif;
+  background: #fff; color: #444; border: 1px solid #d5d5d5; box-shadow: 0 1px 3px rgb(0 0 0 / .15);
+}
+.graph-zoom button:hover { background: #f3f3f3; }
+/* buttons on the graph screen (crop editor, video): the graph paper's own style, like its zoom keys; the main action blue */
+.screen .overlay button, .screen .overlay button.ghost, .screen .overlay button.primary, .screen .overlay button.small {
+  font: 600 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; text-transform: none; letter-spacing: 0;
+  min-block-size: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid #d5d5d5;
+  background: #fff; color: #333; box-shadow: 0 1px 3px rgb(0 0 0 / .15); filter: none; translate: none;
+}
+.screen .overlay button:hover:not(:disabled) { background: #f3f3f3; border-color: #c4c4c4; filter: none; }
+.screen .overlay button:active:not(:disabled) { background: #e9e9e9; box-shadow: inset 0 1px 2px rgb(0 0 0 / .15); translate: none; }
+.screen .overlay button.primary { background: #2f72dc; border-color: #2a66c6; color: #fff; }
+.screen .overlay button.primary:hover:not(:disabled) { background: #2864c4; border-color: #2459ad; }
+.screen .overlay button:focus-visible { outline: 2px solid #2f72dc; outline-offset: 2px; }
+
+/* the shading curve (side LCD, Hatch / Tone): lightness left to right, tone bottom (white) to top (black) */
+.tone-curve { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .25rem; block-size: min(100cqh, 200px); }
+.tone-curve[hidden] { display: none; }
+.tc-head { display: flex; justify-content: space-between; align-items: center; text-transform: uppercase; }
+.tc-head button { padding: .1rem .35rem !important; }
+#tc-canvas { inline-size: 100%; block-size: 100%; min-block-size: 0; border: 2px solid var(--ink); touch-action: none; cursor: ew-resize; }
+.tc-scale { display: flex; justify-content: space-between; text-transform: uppercase; }
+@container (height < 120px) { .tc-scale { display: none; } }
+.side.selecting :is(.tone-curve, .switches, .dials) { display: none; }
+/* Compare's keys and the copy box take the shading curve's place; a circled area's keys take Compare's */
+.side:has(#check:not([hidden]), #manual-copy:not([hidden])) .tone-curve, .side:has(#region-actions:not([hidden])) #check, .side #region-actions > span, .side #match { display: none; } /* (the match stands in the status line) */
+
+/* the selected object (side LCD): info line, colour and width, the equation, actions */
+.sel-panel { display: grid; gap: .3rem; padding: .3rem .4rem .4rem; border: 2px solid var(--ink); border-radius: 0; }
+/* LCD pixels have square corners: fields on the screen too */
+.side.lcd input, .side.lcd textarea, .side.lcd select { border-radius: 0; }
+/* editing: the header's own rule is the only divider above the editor */
+.side.selecting .answer { border-block-end: 0; padding-block-end: 0; }
+/* an object selected: the screen is its editor; the status details and the compare bar step aside */
+.side.selecting .answer > .status,
+.side.selecting #gen, .side.selecting #manual-copy { display: none; }
+/* the editor fills the screen; the equation box takes whatever height is left */
+.side.selecting .panels { align-content: stretch; grid-template-rows: minmax(0, 1fr); }
+.side.selecting .sel-panel { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; min-block-size: 0; }
+.sel-panel[hidden] { display: none; }
+.sel-panel .sel-info { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.sel-row { display: flex; align-items: center; gap: .3rem; }
+.sel-row input[type="color"] { inline-size: 2.2rem; block-size: 1.6rem; padding: 0; border: 2px solid var(--ink); border-radius: 0; background: none; }
+.sel-row input[type="number"] { inline-size: 3.6rem; min-inline-size: 0; }
+.sel-row input:disabled { opacity: .35; }
+.sel-width-l { margin-inline-start: auto; }
+.sel-panel textarea { inline-size: 100%; block-size: 100%; min-block-size: 4.5em; font: 11px/1.35 ui-monospace, "SF Mono", Menlo, monospace !important; resize: vertical; padding: .3rem; }
+.sel-panel .status { min-block-size: 0; }
+.sel-panel .status:empty { display: none; }
+.sel-panel .row { gap: .3rem; }
+.graph-canvas.boxing { cursor: crosshair; }
+
+/* the brand on the body, above the screen: a maker's name in brushed silver, the model word in the yellow key colour */
+.brand-plate { display: flex; align-items: center; gap: .5rem; padding-inline: .3rem; margin-block-end: -.2rem; }
+.brand-plate .logo { inline-size: 22px; block-size: 22px; flex: none; }
+.wordmark {
+  margin: 0; font: italic 800 19px/1 var(--key-font); letter-spacing: .06em; text-transform: uppercase;
+  background: linear-gradient(#f4f5f6, #a9afb6 55%, #d6d9dd); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / .6));
+}
+.wordmark span { background: linear-gradient(#f3cf6a, var(--key-2nd)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* the solar cell, top right on the body like on a pocket calculator */
+.solar {
+  margin-inline-start: auto; inline-size: 132px; block-size: 20px; border-radius: 3px; border: 2px solid #0d0e10;
+  background: repeating-linear-gradient(90deg, transparent 0 31px, rgb(200 170 150 / .55) 31px 32px), linear-gradient(#3b2622, #1f1413 60%, #2c1c1a);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / .8), 0 1px 0 rgb(255 255 255 / .12);
+}

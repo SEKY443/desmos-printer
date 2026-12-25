@@ -1,0 +1,104 @@
+{
+ "note": "Recorded from the real Desmos API v1.13: our expression (sent via setExpressions) and what Calc.getState() keeps for it.",
+ "version": 11,
+ "items": [
+  {
+   "sent": {
+    "id": "dpbz",
+    "type": "folder",
+    "title": "Desmos Printer helpers",
+    "hidden": true,
+    "collapsed": true
+   },
+   "desmos": {
+    "type": "folder",
+    "id": "dpbz",
+    "title": "Desmos Printer helpers",
+    "hidden": true,
+    "collapsed": true
+   }
+  },
+  {
+   "sent": {
+    "id": "dpB",
+    "folderId": "dpbz",
+    "latex": "B_{dp}(a,b,c,d,t)=(1-t)^{3}a+3(1-t)^{2}tb+3(1-t)t^{2}c+t^{3}d",
+    "hidden": true
+   },
+   "desmos": {
+    "type": "expression",
+    "id": "dpB",
+    "folderId": "dpbz",
+    "color": "#2d70b3",
+    "latex": "B_{dp}(a,b,c,d,t)=(1-t)^{3}a+3(1-t)^{2}tb+3(1-t)t^{2}c+t^{3}d",
+    "hidden": true
+   }
+  },
+  {
+   "sent": {
+    "id": "dp",
+    "type": "folder",
+    "title": "Drawing: colour blocks",
+    "collapsed": true
+   },
+   "desmos": {
+    "type": "folder",
+    "id": "dp",
+    "title": "Drawing: colour blocks",
+    "collapsed": true
+   }
+  },
+  {
+   "sent": {
+    "id": "dpg2",
+    "type": "folder",
+    "title": "Drawing: lines",
+    "collapsed": true
+   },
+   "desmos": {
+    "type": "folder",
+    "id": "dpg2",
+    "title": "Drawing: lines",
+    "collapsed": true
+   }
+  },
+  {
+   "sent": {
+    "folderId": "dpg2",
+    "id": "dpP366",
+    "latex": "x=0.68283\\left(y-2.2912\\right)^{2}+4.2455\\left\\{2.7063\\le y\\le 3.1412\\right\\}",
+    "color": "#1c427b",
+    "lineOpacity": "1",
+    "lineWidth": "2.813"
+   },
+   "desmos": {
+    "type": "expression",
+    "id": "dpP366",
+    "folderId": "dpg2",
+    "color": "#1c427b",
+    "latex": "x=0.68283\\left(y-2.2912\\right)^{2}+4.2455\\left\\{2.7063\\le y\\le 3.1412\\right\\}",
+    "lineOpacity": "1",
+    "lineWidth": "2.813"
+   }
+  },
+  {
+   "sent": {
+    "folderId": "dpg2",
+    "id": "dpL367",
+    "latex": "x=0.65385y+2.6936\\left\\{3.1412\\le y\\le 3.5313\\right\\}",
+    "color": "#1c427b",
+    "lineOpacity": "1",
+    "lineWidth": "2.813"
+   },
+   "desmos": {
+    "type": "expression",
+    "id": "dpL367",
+    "folderId": "dpg2",
+    "color": "#1c427b",
+    "latex": "x=0.65385y+2.6936\\left\\{3.1412\\le y\\le 3.5313\\right\\}",
+    "lineOpacity": "1",
+    "lineWidth": "2.813"
+   }
+  }
+ ]
+}

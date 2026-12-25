@@ -1,0 +1,11 @@
+{
+  "name": "desmos-printer",
+  "description": "Turn anime pictures into Desmos equations, right in your browser. Custom-trained neural networks find the pen lines; every stroke becomes lines and parabolas you can paste into Desmos.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 scripts/serve.py 8777"
+  }
+}
