@@ -3,7 +3,7 @@
 Turns anime pictures into [Desmos](https://www.desmos.com/calculator) equations, in your browser. Drop a picture, press **Print**,
 paste the result into Desmos: every line is a straight line or a parabola, every patch of colour an area between two of them.
 
-**[Try it](https://seky443.github.io/desmos-printer/)** (the first visit loads 50 MB of models)
+**[Try it](https://seky443.github.io/desmos-printer/)** (the first Print loads 50 MB of models)
 
 ![My figure drawing, its line drawing in Desmos, and the coloured one, each with its last equations](docs/demo.png)
 
@@ -120,7 +120,6 @@ js/colour/                flat.js (flat colour, hatching, screentone), eye-colou
 js/desmos/                svg2desmos.js (SVG -> expressions), desmos-state.js (the State format)
 js/shared/                raster.js, strokes.js: helpers used by several of these
 vendor/                   VTracer (WebAssembly) and our four models
-inject.js                 script for the desmos.com console: the page as a popup that draws into the open graph
 training/                 how the models were trained (Python, PyTorch)
 tests/                    npm test
 ```
@@ -132,7 +131,6 @@ tests/                    npm test
 - Gradients become their average colour; patterns, masks, clip paths, filters and embedded images are ignored.
 - Desmos label sizes are screen pixels, so text does not scale when you zoom.
 - The screen only knows the equation forms svg2desmos writes; a new form must be added to `js/page/graph.js`.
-- `Calc` on desmos.com (used by `inject.js`) is not a public API and may change.
 
 ## Licence
 

@@ -8,7 +8,7 @@ import { init, vectorize_rgba } from "../vendor/vtracer/vtracer_wasm.mjs";
 import { flatDrawing } from "./colour/flat.js";
 import { bilateral } from "./colour/smooth.js";
 import { eyeColours, eyeWindow } from "./colour/eye-colours.js";
-import { strokeMap, findEyes, joinJudge, lineDevice, retryGpu, findLids, warmUp } from "./lines/models.js";
+import { strokeMap, findEyes, joinJudge, lineDevice, retryGpu, findLids } from "./lines/models.js";
 import { darkLines, maskLineWidth, modelScale, shrinkRGBA, enlargeMap } from "./lines/model-input.js";
 import { fillBlack, keepApart } from "./lines/edges.js";
 import { longLines } from "./lines/vectors.js";
@@ -39,9 +39,6 @@ const CLEAN = [
   { coverK: 1.6, minFrac: 0.02 },
 ];
 
-// one drawing at a time. ahead: made before PRINT is pressed, with the keys as they are; when PRINT comes meanwhile it waits
-// for that work and is told its stages, unless the picture is another one by then: that work is dropped at its next stage
-let turn = Promise.resolve(), newest = null;
 const masks = new Map(); // what the user deleted from the picture (page/erased.js): opts.erased -> { W, H, fill, line }
 self.onmessage = ({ data }) => {
   if (data.erased) { if (masks.size > 9) masks.clear(); masks.set(data.erased.id, data.erased); }
@@ -50,27 +47,14 @@ self.onmessage = ({ data }) => {
     try { picture = shadingPreview(data.opts); } catch (e) { console.warn("no shading preview:", e?.message || e); }
     return self.postMessage({ id: data.id, preview: picture }, picture ? [picture] : []);
   }
-  newest = data;
-  turn = turn.then(() => (data.warm ? warm() : work(data)));
+  turn = turn.then(() => work(data)); // one drawing at a time
 };
+let turn = Promise.resolve();
 
-/** The page has just been opened: the models are loaded before they are needed. PRINT, pressed meanwhile, waits for them. */
-async function warm() {
-  const tell = (m) => self.postMessage({ id: newest.id, ...m });
-  try { await init(); await warmUp((p) => tell({ progress: p })); tell({ warmed: true }); }
-  catch (e) { console.warn("models not loaded ahead:", e?.message || e); tell({ warmed: false }); } // (tried again at PRINT)
-}
-
-async function work({ id, buf, w, h, key, enlarge = 1, jpeg = 2, opts, ahead }) {
-  const t = performance.now(), as = JSON.stringify(opts);
-  // (other options: what was found in the picture still counts, only the drawing of it is dropped)
-  const dropped = () => ahead && (newest.key !== key || newest.jpeg !== jpeg || (pic?.key === k && JSON.stringify(newest.opts) !== as)), k = `${key}|${jpeg}|${w}x${h}`;
-  if (dropped()) return;
-  const stage = (text, picture) => {
-    if (dropped()) throw new Error("another picture");
-    self.postMessage({ id: newest.id, stage: text, pic: picture }, picture ? [picture.rgba.buffer] : []);
-  };
-  const ask = { onProgress: (p) => self.postMessage({ id: newest.id, progress: p }), tick: null };
+async function work({ id, buf, w, h, key, enlarge = 1, jpeg = 2, opts }) {
+  const t = performance.now(), as = JSON.stringify(opts), k = `${key}|${jpeg}|${w}x${h}`;
+  const stage = (text, picture) => self.postMessage({ id, stage: text, pic: picture }, picture ? [picture.rgba.buffer] : []);
+  const ask = { onProgress: (p) => self.postMessage({ id, progress: p }), tick: null };
   try {
     await init();
     if (pic?.key !== k) {
@@ -141,7 +125,7 @@ async function lineMap({ twice, boost }, ask, stage) {
         mix.add(await strokeMap(e.data, e.w, e.h, ask), tile);
       }
       if (tiles.length) map = mix.done();
-    } catch (err) { if (err?.message === "another picture") throw err; console.warn("eye boost not used:", err?.message || err); }
+    } catch (err) { console.warn("eye boost not used:", err?.message || err); }
   }
   ask.tick = null;
   return fillBlack(map, pic.rgba, w, h); // bold outlines and black hair: solid, as in the picture
@@ -166,7 +150,6 @@ async function prepareCurves(read, useDetail, ask, stage) {
     const tell = (device) => { const s = Math.floor((performance.now() - t) / 1000); if (s > told) stage(`Joining the lines… ${gpuName(device)}, ${(told = s)} s`); };
     read.given[useDetail] = await judgedStrokes(map, w, h, (read.judge = await joinJudge(rgba, map, w, h, ask, tell)), { maxCost: 0.75, detail });
   } catch (err) {
-    if (err?.message === "another picture") throw err;
     console.warn("line identity model not used:", err?.message || err); // the tracer's own rule decides
     read.given[useDetail] = null;
   }

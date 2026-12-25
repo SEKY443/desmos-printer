@@ -81,7 +81,7 @@ export function updateExpressions(exprs, ids, fields) {
   return exprs.map((e) => (set.has(e.id) ? { ...e, ...fields } : e));
 }
 
-/** A fresh expression id derived from id ("dp" prefix and length kept within what inject.js accepts). */
+/** A fresh expression id derived from id ("dp" prefix, at most 26 characters). */
 export function freshId(exprs, id) {
   const used = new Set(exprs.map((e) => e.id)), base = String(id).slice(0, 18);
   for (let k = 1; ; k++) { const c = `${base}s${k}`; if (!used.has(c)) return c; }

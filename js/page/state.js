@@ -2,12 +2,6 @@
 export const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 export const DEBUG = params.has("debug");
-// Desmos mode: this page was opened by inject.js on desmos.com; results are sent back to that tab
-// instead of the embedded calculator. inject.js passes its graph size so strokes are sized for it.
-export const DESMOS_ORIGIN = "https://www.desmos.com";
-export const DESMOS_MODE = params.has("desmos") && !!window.opener;
-export const OPENER_PX = { w: Number(params.get("w")) || 900, h: Number(params.get("h")) || 700 };
-if (DESMOS_MODE) document.documentElement.classList.add("desmos-mode");
 /**
  * svg: the drawing; exprs: its Desmos expressions (with the user's edits), undo: earlier ones; view: the graph screen;
  * src: the picture { bmp, url, w, h, id }, crop: the part of it that is drawn; image: that part as pixels (for Compare);

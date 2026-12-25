@@ -1,5 +1,4 @@
 // Taking a picture (or an SVG) in: the Open key, Import SVG, drop, paste, and the crop editor.
-import { drawAhead } from "./draw.js";
 import { $, state, status, updateButtons } from "./state.js";
 import { useSvg, showEngine } from "./screen.js";
 import { newToneCurve } from "./tone-curve.js";
@@ -55,7 +54,6 @@ async function buildInput() {
   $("crop-edit").textContent = full ? "Crop" : "Edit";
   state.eyes = [];
   state.erased = []; // another picture, or another part of it: nothing is deleted yet
-  drawAhead();
 }
 
 // ---------- crop editor ----------

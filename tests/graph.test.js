@@ -111,7 +111,7 @@ test("splitParts + updateExpressions: the shape gets its own colour, the rest ke
   assert.deepEqual(unsupported, []);
   assert.equal(items.filter((i) => i.color === "#ff0000").length, 3); // two line pieces + the strip
   assert.equal(items.filter((i) => i.color === "#111111").length, 1);
-  assert.ok(ids.every((id) => /^dp[A-Za-z0-9]{0,24}$/.test(id))); // inject.js accepts them
+  assert.ok(ids.every((id) => /^dp[A-Za-z0-9]{0,24}$/.test(id)));
 });
 
 test("compile marks every piece with its object (id, element, count, source shape)", () => {

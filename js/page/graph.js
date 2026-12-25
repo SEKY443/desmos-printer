@@ -470,7 +470,7 @@ export class GraphView {
     const mx = px === null ? v.cx : v.cx + (px - w / 2) / v.unit, my = py === null ? v.cy : v.cy - (py - h / 2) / v.unit;
     const unit = Math.min(1e6, Math.max(1e-3, v.unit / f));
     this.view = { unit, cx: mx - (mx - v.cx) * (v.unit / unit), cy: my - (my - v.cy) * (v.unit / unit) };
-    this.redraw();
+    this.redraw(true);
   }
   /** Select objects (a list of { src } or { id, elem }; null or [] for none); they are outlined. */
   select(sels) { this.sel = Array.isArray(sels) ? sels : sels ? [sels] : []; this.redraw(); }
@@ -546,11 +546,11 @@ export class GraphView {
       if (!drag.moved) return;
       if (drag.shift) {
         const [x0, y0] = local({ clientX: drag.x, clientY: drag.y }), [x1, y1] = local(e);
-        this.box = [x0, y0, x1, y1]; this.redraw();
+        this.box = [x0, y0, x1, y1]; this.redraw(true);
         return;
       }
       this.view = { ...this.view, cx: drag.cx - (e.clientX - drag.x) / this.view.unit, cy: drag.cy + (e.clientY - drag.y) / this.view.unit };
-      this.redraw();
+      this.redraw(true);
     });
     const end = () => { drag = null; this.box = null; c.classList.remove("dragging", "boxing"); };
     c.addEventListener("pointerup", (e) => {
@@ -586,19 +586,62 @@ export class GraphView {
     }, { passive: false });
   }
 
-  redraw() {
+  /**
+   * moving: only the view changed (a drag, the wheel, a selection box). The pieces painted last are moved and stretched then,
+   * and painted afresh once it stands still: thousands of them on every step made scrolling stutter.
+   */
+  redraw(moving = false) {
+    if (!moving) this.stale = true;
+    clearTimeout(this.settle);
+    if (moving) this.settle = setTimeout(() => this.redraw(), 160);
     if (this.pending) return;
-    this.pending = requestAnimationFrame(() => { this.pending = 0; this.paint(); });
+    this.pending = requestAnimationFrame(() => { this.pending = 0; this.paint(!this.stale); });
   }
-  paint() {
+  paint(moving = false) {
     const s = window.devicePixelRatio || 1, w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
-    const W = Math.round(w * s), H = Math.round(h * s);
+    const W = Math.round(w * s), H = Math.round(h * s), layer = (this.layer ||= document.createElement("canvas"));
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
+    if (!moving || layer.width !== W || layer.height !== H || !this.layerView) this.paintPieces(layer, W, H, s);
+    this.stale = false;
     const ctx = this.canvas.getContext("2d"), v = this.view, P = v.unit * s;
     const ox = W / 2 - v.cx * P, oy = H / 2 + v.cy * P;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     paintGraphPaper(ctx, W, H, ox, oy, P, s, this.grid);
+    const X = (x) => ox + x * P, Y = (y) => oy - y * P;
+    // the pieces, where this view has them (moving: from the view they were painted for)
+    const u = this.layerView, k = v.unit / u.unit;
+    ctx.imageSmoothingEnabled = k !== 1;
+    ctx.drawImage(layer, W / 2 + (u.cx - v.cx) * P - (W / 2) * k, H / 2 - (u.cy - v.cy) * P - (H / 2) * k, W * k, H * k);
+    // the selected object: a blue outline over it
+    for (const it of this.selectedItems()) {
+      ctx.setLineDash([6 * s, 4 * s]); ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = 2 * s;
+      if (it.kind === "text") {
+        const tw = 0.55 * 16 * it.size * it.text.length * s, th = 18 * it.size * s, x0 = it.side === "left" ? X(it.x) - tw - 6 * s : X(it.x) + 4 * s;
+        ctx.strokeRect(x0, Y(it.y) - th / 2, tw + 4 * s, th);
+      } else {
+        ctx.beginPath();
+        it.pts.forEach(([x, y], k) => (k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+        if (it.kind === "fill") {
+          // a filled shape is many strips: a blue tint over them all reads as one shape (outlines would stripe it)
+          ctx.closePath(); ctx.globalAlpha = 0.35; ctx.fillStyle = "#2f6fe4"; ctx.fill(); ctx.globalAlpha = 1;
+        } else {
+          ctx.setLineDash([]); ctx.globalAlpha = 0.45; ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = (it.lineWidth + 6) * s; ctx.stroke(); ctx.globalAlpha = 1;
+        }
+      }
+      ctx.setLineDash([]);
+    }
+    if (this.box) {
+      const [x0, y0, x1, y1] = this.box.map((v2) => v2 * s);
+      ctx.fillStyle = "rgb(47 111 228 / .12)"; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      ctx.setLineDash([5 * s, 3 * s]); ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = 1.5 * s;
+      ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.setLineDash([]);
+    }
+  }
+  /** All the pieces (or the preview standing in for them) on a canvas of their own, for the view as it is now. */
+  paintPieces(layer, W, H, s) {
+    layer.width = W; layer.height = H;
+    const ctx = layer.getContext("2d"), v = (this.layerView = { ...this.view }), P = v.unit * s, ox = W / 2 - v.cx * P, oy = H / 2 + v.cy * P;
     const X = (x) => ox + x * P, Y = (y) => oy - y * P;
     // a quick preview layer (an image over the drawing's maths rectangle) stands in for the pieces while they are made
     if (this.preview) {
@@ -632,30 +675,6 @@ export class GraphView {
       }
     }
     ctx.globalAlpha = 1;
-    // the selected object: a blue outline over it
-    for (const it of this.selectedItems()) {
-      ctx.setLineDash([6 * s, 4 * s]); ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = 2 * s;
-      if (it.kind === "text") {
-        const tw = 0.55 * 16 * it.size * it.text.length * s, th = 18 * it.size * s, x0 = it.side === "left" ? X(it.x) - tw - 6 * s : X(it.x) + 4 * s;
-        ctx.strokeRect(x0, Y(it.y) - th / 2, tw + 4 * s, th);
-      } else {
-        ctx.beginPath();
-        it.pts.forEach(([x, y], k) => (k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
-        if (it.kind === "fill") {
-          // a filled shape is many strips: a blue tint over them all reads as one shape (outlines would stripe it)
-          ctx.closePath(); ctx.globalAlpha = 0.35; ctx.fillStyle = "#2f6fe4"; ctx.fill(); ctx.globalAlpha = 1;
-        } else {
-          ctx.setLineDash([]); ctx.globalAlpha = 0.45; ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = (it.lineWidth + 6) * s; ctx.stroke(); ctx.globalAlpha = 1;
-        }
-      }
-      ctx.setLineDash([]);
-    }
-    if (this.box) {
-      const [x0, y0, x1, y1] = this.box.map((v2) => v2 * s);
-      ctx.fillStyle = "rgb(47 111 228 / .12)"; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
-      ctx.setLineDash([5 * s, 3 * s]); ctx.strokeStyle = "#2f6fe4"; ctx.lineWidth = 1.5 * s;
-      ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.setLineDash([]);
-    }
   }
 }
 

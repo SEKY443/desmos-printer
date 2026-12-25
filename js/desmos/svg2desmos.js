@@ -953,7 +953,7 @@ export function toDesmos(root, opts = {}) {
     }
   };
   // dpSrc (page-only, not part of Desmos): which source shape each expression, or each element of a list, came from,
-  // so the graph screen can select a whole shape (all its strips and pieces). desmosState and inject.js drop it.
+  // so the graph screen can select a whole shape (all its strips and pieces). desmosState drops it.
   let cur = -1, mark = 0;
   const tag = () => { if (opts.src) for (let k = mark; k < exprs.length; k++) if (exprs[k].latex !== undefined && exprs[k].dpSrc === undefined && cur >= 0) exprs[k].dpSrc = cur; mark = exprs.length; };
   const place = (key, init, item, box, group) => {

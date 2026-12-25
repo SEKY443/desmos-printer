@@ -64,7 +64,6 @@ for (const r of document.querySelectorAll('input[name="lo-lines"], input[name="l
 }
 /** Redraw the current picture with the current line options (one more when a redraw is running: the newest settings). */
 export function redrawLine() {
-  if (state.src && !state.svg) return drawAhead(); // not printed yet: made ready with these options
   if (!state.svg || !state.src) return;
   if (state.busy) { state.rerun = true; return; }
   printPicture({ quick: true });
@@ -78,33 +77,16 @@ const LINE_MIN = 1600, LINE_MAX = 2400;
 const workScale = (long) => (long < LINE_MIN ? Math.min(3, LINE_MIN / long) : Math.min(1, LINE_MAX / long));
 
 let worker = null, requests = 0;
-/** The engine; a new one loads its models at once. */
-function engine() {
-  if (worker) return worker;
-  worker = new Worker(new URL("../worker.js", import.meta.url), { type: "module" });
-  worker.postMessage({ id: ++requests, warm: true });
-  return worker;
-}
+/** The engine. It is started by PRINT only: it takes the graphics card, which other programs may be using. */
+const engine = () => (worker ??= new Worker(new URL("../worker.js", import.meta.url), { type: "module" }));
 
-/** The page has been opened: the models load now, told on the screen as long as it has nothing else to say. */
-export function loadModels() {
-  const w = engine(), quiet = () => !state.src && !state.svg && !state.busy;
-  if (quiet()) status("Loading the models…");
-  const on = ({ data }) => {
-    if (data.progress !== undefined && quiet()) status(`Loading the models… ${Math.round(100 * data.progress)} %`);
-    if (data.warmed === undefined) return;
-    w.removeEventListener("message", on);
-    if (quiet()) status(data.warmed ? "Ready. Open an image." : "Open an image.");
-  };
-  w.addEventListener("message", on);
-}
 /** One request to the engine -> its answer; its stages are shown on the way. state.stop() ends it. */
 function askWorker(message, transfer) {
   const id = ++requests, w = engine();
   return new Promise((resolve, reject) => {
     const done = () => { state.stop = null; w.removeEventListener("message", on); w.removeEventListener("error", fail); };
     const on = ({ data }) => {
-      if (data.id !== id || data.warmed !== undefined) return; // (the models are loaded: told to the page, no drawing yet)
+      if (data.id !== id) return;
       // (a model already downloaded reports 100 % at once: that would hide the stage being shown)
       if (data.progress !== undefined) { if (data.progress < 0.99) status(`Downloading the model (once)… ${Math.round(100 * data.progress)} %`); return; }
       if (data.stage) { status(data.stage); if (data.pic) showStage(data.pic); return; }
@@ -149,19 +131,6 @@ function request() {
   x.drawImage(src.bmp, pr.x, pr.y, pr.w, pr.h, 0, 0, w, h);
   const buf = x.getImageData(0, 0, w, h).data.buffer;
   return { buf, message: { buf, w, h, key: `${src.id}|${pr.x},${pr.y},${pr.w},${pr.h}`, enlarge: k, jpeg: +$("fn-jpeg").value, opts: lineOpts(), erased: erasedMasks(w, h) } };
-}
-
-let soon = 0;
-/** A new picture (or crop): the engine starts on it before PRINT is pressed, unseen; PRINT then finds most of it done. */
-export function drawAhead() {
-  clearTimeout(soon);
-  soon = setTimeout(() => {
-    if (!state.src || state.busy) return;
-    try {
-      const { message, buf } = request();
-      engine().postMessage({ id: ++requests, ahead: true, ...message }, [buf]);
-    } catch (e) { console.warn("not drawn ahead:", e?.message || e); }
-  }, 300);
 }
 
 /** quick: an option changed on the same picture. */

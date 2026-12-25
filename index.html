@@ -16,6 +16,8 @@
     font-src 'self' data:;
     object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="description" content="Turn anime pictures into Desmos equations, right in your browser. Custom-trained neural networks find the pen lines; every stroke becomes lines and parabolas you can paste into Desmos." />
+  <meta name="theme-color" content="#e4e1da" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1d1f22" media="(prefers-color-scheme: dark)" />
   <title>Desmos Printer · image to Desmos equations</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/calculator.css" />
@@ -59,7 +61,7 @@
       <div class="side lcd">
       <div class="answer">
         <div class="lcd-head"><span id="engine-info">Status</span><span id="badge" class="badge" data-kind="idle">Idle</span></div>
-        <p id="status" class="status" role="status"></p>
+        <p id="status" class="status" role="status">Open an image.</p>
       </div>
       <div class="panels">
         <p id="graph-hint" class="lcd-hint" hidden>Click: select<br />Shift + drag: box<br />Delete: remove</p>
@@ -198,8 +200,7 @@
 
 
   <footer class="foot">
-    <a href="https://github.com/SEKY443/desmos-printer" target="_blank" rel="noopener">Source</a> ·
-    Equations for <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Desmos</a>, not affiliated with it
+    <a href="https://github.com/SEKY443/desmos-printer" target="_blank" rel="noopener">GitHub Repo</a>
   </footer>
 </body>
 </html>

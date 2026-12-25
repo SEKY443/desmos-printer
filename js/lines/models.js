@@ -76,15 +76,6 @@ async function sessionOf(url, ask = {}, providers = ["webgpu", "wasm"]) {
   throw new Error("could not start the line model in this browser");
 }
 
-/** All the models made ready (the page has just been opened), each run once on a blank: the first picture need not wait. */
-export async function warmUp(onProgress = () => {}) {
-  const all = [[LINES, 41], [EYES, 3], [PARTS, 5], [JOIN, 1]], sum = all.reduce((a, [, mb]) => a + mb, 0), blank = (dims) => new ort.Tensor("float32", new Float32Array(dims.reduce((a, b) => a * b)), dims);
-  let done = 0;
-  for (const [url, mb] of all) { await sessionOf(url, { onProgress: (p) => onProgress((done + p * mb) / sum) }); onProgress((done += mb) / sum); }
-  const feeds = [[LINES, () => ({ image: blank([1, 4, 256, 256]) })], [EYES, () => ({ image: blank([1, 3, 256, 256]) })], [PARTS, () => ({ image: blank([1, 3, SIDE, SIDE]) })], [JOIN, () => ({ crops: blank([1, CROP_CH, CROP, CROP]), nums: blank([1, CROP_NUM]) })]];
-  for (const [url, feed] of feeds) if (open.get(url).device === "webgpu") for (const out of Object.values(await run(open.get(url), feed(), null, 20))) out.dispose?.();
-}
-
 /** Where the line model runs: "webgpu" or "wasm" (starts it when needed). */
 export const lineDevice = async (ask) => (await sessionOf(LINES, ask)).device;
 

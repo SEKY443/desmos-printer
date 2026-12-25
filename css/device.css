@@ -19,7 +19,7 @@
   /* the calculator body */
   background: linear-gradient(170deg, #3a3e44, #26292d 60%, #202326);
   border-radius: 22px 22px 34px 34px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 16px 40px var(--desk-shadow);
 }
 
 /* ---------- the screen: main screen | side LCD, one fixed height ---------- */
@@ -221,17 +221,6 @@
   .kg-image .ka-open { grid-column: span 2; }
   .kg-image > .ka-import, .kg-image .crop-bar > * { grid-column: 3 / span 2; }
   .keypad :is(.key, button) { font-size: 12.5px; }
-}
-
-/* ---------- Desmos mode (the popup drawing into a desmos.com tab): no Desmos here, the side LCD fills the screen ---------- */
-.desmos-mode .screen { grid-template-columns: 1fr; grid-template-rows: auto; block-size: auto; }
-.desmos-mode .side { block-size: 450px; }
-.desmos-mode .switch:has(#o-grid) { display: none; }
-.desmos-mode .screen .calc, .desmos-mode .main { display: none; }
-.desmos-mode .screen:has(#crop-editor:not([hidden]), #timelapse-out:not([hidden])) .main { display: block; block-size: 360px; }
-.desmos-mode .screen::before {
-  content: "Connected to your desmos.com graph: results are drawn there. Click Save in Desmos to keep them.";
-  display: block; padding: .5rem .7rem; font: 16px/24px var(--lcd-font); color: var(--lcd); background: var(--ink); border-radius: 5px;
 }
 
 /* every key uses the key type */

@@ -21,13 +21,21 @@
   --line: color-mix(in srgb, var(--ink) 35%, transparent); --accent: var(--ink); --accent-ink: var(--lcd);
   --ok: #1f5d2c; --err: var(--err-ink);
   --radius: 16px;
-  color-scheme: light;
+  color-scheme: light dark; /* (the calculator itself is always the same: .device) */
   accent-color: var(--ink);
   --lcd-font: "Silkscreen", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* what the calculator lies on: follows the light or dark setting of the computer */
+  --desk-hi: #f6f4ef; --desk-lo: #dcd8cf; --desk-ink: #5c5a54; --desk-shadow: rgb(60 52 38 / .32);
+  @media (prefers-color-scheme: dark) { --desk-hi: #34383d; --desk-lo: #1d1f22; --desk-ink: #9aa1aa; --desk-shadow: rgb(0 0 0 / .5); }
 }
+.device { color-scheme: light; }
+/* the light on the desk: a layer of its own that stands still (as a fixed background of the page it was painted afresh on
+   every step of a scroll, which Safari and Orion do slowly) */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(120% 80% at 50% 0%, var(--desk-hi), var(--desk-lo) 70%); transform: translateZ(0); pointer-events: none; }
 
 body {
-  background: radial-gradient(120% 80% at 50% 0%, var(--body-hi), var(--body-lo) 70%) fixed, var(--body-lo);
+  background: var(--desk-lo);
   color: var(--key-ink);
 }
 
@@ -70,9 +78,9 @@ select:not(.calc *), input[type="number"]:not(.calc *), textarea:not(.calc *) {
 
 /* status: the calculator's answer line, with a blinking cursor */
 .status { color: var(--ink); font-size: .82rem; }
-.status:not(:empty)::after { content: "\2588"; margin-inline-start: .2em; animation: lcd-blink 1s steps(1) infinite; }
+.status:not(:empty)::after { content: "\2588"; margin-inline-start: .2em; animation: lcd-blink 1s steps(1) 4 forwards; }
 .status.error { color: var(--err-ink); }
-@keyframes lcd-blink { 50% { opacity: 0; } }
+@keyframes lcd-blink { 50%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .status:not(:empty)::after { animation: none; } }
 
 /* previews and stats on the LCD */
@@ -85,8 +93,7 @@ select:not(.calc *), input[type="number"]:not(.calc *), textarea:not(.calc *) {
 .calc { border: 2px solid var(--ink); border-radius: 3px; }
 
 /* ---------- footer ---------- */
-.foot { color: #8d939b; }
-.foot a { color: #c9ced4; }
+.foot { color: var(--desk-ink); }
 a { color: var(--ink); }
 .foot a { color: inherit; }
 button:not(.calc *) { font-size: 16px; font-weight: 700; }

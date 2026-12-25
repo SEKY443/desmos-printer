@@ -1,5 +1,5 @@
-// The graph screen: SVG -> equations -> drawn by our own renderer (graph.js), or sent to the desmos.com tab.
-import { $, state, status, updateButtons, DEBUG, DESMOS_MODE, DESMOS_ORIGIN, OPENER_PX } from "./state.js";
+// The graph screen: SVG -> equations -> drawn by our own renderer (graph.js).
+import { $, state, status, updateButtons, DEBUG } from "./state.js";
 import { GraphView } from "./graph.js";
 import { parseSvgText } from "./svg-parse.js";
 import { toDesmos } from "../desmos/svg2desmos.js";
@@ -7,14 +7,14 @@ import { showSvg } from "./check.js";
 import { showSelection, followSelection } from "./selection.js";
 import { prepareShareUrl } from "./outputs.js";
 
-state.view = DESMOS_MODE ? null : new GraphView($("calc"));
-state.view?.setGrid($("o-grid").checked);
-if (state.view) followSelection(state.view);
+state.view = new GraphView($("calc"));
+state.view.setGrid($("o-grid").checked);
+followSelection(state.view);
 
 /** Screen px per SVG unit once the view (plus the 4% padding toDesmos adds) is fitted into the calculator. */
 function pxPerUnit(view) {
   const el = $("calc");
-  const w = DESMOS_MODE ? OPENER_PX.w : el.clientWidth || 600, h = DESMOS_MODE ? OPENER_PX.h : el.clientHeight || 400;
+  const w = el.clientWidth || 600, h = el.clientHeight || 400;
   const pad = Math.max(view[2], view[3]) * 0.08;
   return Math.min(w / (view[2] + pad), h / (view[3] + pad));
 }
@@ -33,12 +33,6 @@ export async function drawInDesmos(svgText, { fit = true } = {}) {
     src: true, // dpSrc: the graph screen selects whole shapes (dropped from the Desmos export)
   };
   const result = toDesmos(tree, { ...opts, pxPerUnit });
-  if (DESMOS_MODE) {
-    if (!window.opener || window.opener.closed) throw new Error("The desmos.com tab that opened this window is gone. Click the bookmark there again.");
-    // only ever sent to desmos.com; inject.js there checks that it comes from this site and this window
-    window.opener.postMessage({ type: "desmos-printer:draw", expressions: result.expressions, bounds: result.bounds, fit }, DESMOS_ORIGIN);
-    return result;
-  }
   state.exprs = result.expressions; // what the TO DESMOS key exports (object edits change it)
   state.undo = []; // a new drawing: earlier edits cannot be undone into it
   state.drawn = svgText; state.gone = [];
@@ -72,7 +66,7 @@ export async function useSvg(svgText, source) {
     const t0 = performance.now();
     const result = await drawInDesmos(svgText);
     if (DEBUG) window.__dpDraw = { desmos: Math.round(performance.now() - t0) };
-    status(DESMOS_MODE ? `${source} is in your graph. Click Save there.` : `${source}: ${result.stats.shapes} shapes, ${result.expressions.length} equations.`);
+    status(`${source}: ${result.stats.shapes} shapes, ${result.expressions.length} equations.`);
   } catch (e) {
     status(`Desmos: ${e.message}`, true);
   }
