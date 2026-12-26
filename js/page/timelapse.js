@@ -6,7 +6,7 @@
 // timestamp: the video never depends on how fast the page runs. Browsers without WebCodecs fall back to recording the
 // canvas in real time (MediaRecorder).
 // With `equations` (the expressions of the drawing) a strip below shows, step by step, what is drawn and its function.
-//   makeGraphTimelapse(view, { seconds, fps, size, equations, onProgress }) -> Promise<{ blob, type, ext }>
+//   makeGraphTimelapse(view, { seconds, lead, fps, size, equations, onProgress }) -> Promise<{ blob, type, ext }>
 // The drawing is accumulated on two layer canvases, so each frame only adds its new pieces (cost grows with the
 // number of pieces, not with pieces x frames).
 
@@ -127,8 +127,10 @@ export function humanOrder(pieces, eyes = []) {
  * Colour in the order a painter lays it in: the flat base colours first (big areas, largest first), then the
  * shadows (darker than the middle, lighter ones first, the deepest last), then the highlights (the lightest last).
  * The video repaints everything in the drawing's own order at the end, so what overlaps comes out right.
+ * The pieces of one source shape (it.src) stay together. svgOrder: an uploaded SVG, its shapes in their own order, back to front.
  */
-export function colourOrder(items) {
+export function colourOrder(items, { svgOrder = false } = {}) {
+  if (svgOrder) return items.map((it, i) => ({ it, k: it.src ?? i })).sort((a, b) => a.k - b.k).map((e) => e.it);
   // by colour (a painter lays one colour at a time: the blocks are strips, and strip by strip in area order looked
   // like a barcode): the base colours (the big total areas, largest first), then the shadow colours (lighter
   // first, the deepest last), then the highlights (the lightest last); one colour is brushed in from left to right
@@ -150,7 +152,18 @@ export function colourOrder(items) {
   for (const g of bySize) { if (acc >= 0.7 * total && base.size) break; base.add(g); acc += g.area; }
   const rest = gs.filter((g) => !base.has(g)), mid = rest.length ? rest.map((g) => g.lum).sort((a, b) => a - b)[rest.length >> 1] : 0;
   const order = [...bySize.filter((g) => base.has(g)), ...rest.filter((g) => g.lum <= mid).sort((a, b) => b.lum - a.lum), ...rest.filter((g) => g.lum > mid).sort((a, b) => a.lum - b.lum)];
-  return order.flatMap((g) => g.items.sort((a, b) => a.x - b.x).map((e) => e.it));
+  return order.flatMap((g) => {
+    const shapes = new Map(); // a source shape -> its pieces and where they start
+    for (const e of g.items) { const k = e.it.src ?? e, s = shapes.get(k); if (s) { s.pieces.push(e); s.x = Math.min(s.x, e.x); } else shapes.set(k, { x: e.x, pieces: [e] }); }
+    return [...shapes.values()].sort((a, b) => a.x - b.x).flatMap((s) => s.pieces.sort((a, b) => a.x - b.x).map((e) => e.it));
+  });
+}
+
+/** Where each shape of a colourOrder ends: [index after its last piece, ...]. The video lays in whole shapes, never a part. */
+export function shapeEnds(seq) {
+  const ends = [];
+  seq.forEach((it, i) => { const next = seq[i + 1]; if (!next || it.src === undefined || next.src !== it.src || next.color !== it.color) ends.push(i + 1); });
+  return ends;
 }
 
 /**
@@ -209,6 +222,9 @@ export function timelapseShares({ seconds, lines, colour, brush }) {
   return { sketch, line: lines ? 1 - hold - sketch - col : 0, colour: col };
 }
 
+
+/** Frames of empty graph before the drawing starts (0 to 30 s; anything else counts as none). */
+export function leadFrames(lead, fps) { return Math.round(Math.max(0, Math.min(30, Number(lead) || 0)) * fps); }
 
 const hasCodecs = () => typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";
 const hasRecorder = () => typeof MediaRecorder !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function" &&
@@ -293,9 +309,9 @@ export function videoFrame(b, size, margin = 0.06) {
 /**
  * The video of graph screen `view` (a GraphView): its pieces and grid, framed so the whole drawing is in view (not the
  * screen's current pan and zoom). size: the video's long side in px. equations: the drawing's expressions, to show each
- * step's function below it (null: the drawing alone); eyes: where they are (they are drawn first); pace: 10 = each one flashes by as it is drawn, below that so many a second; rows: at once.
+ * step's function below it (null: the drawing alone); eyes: where they are (they are drawn first); lead: so many seconds of empty graph (and empty function rows) first, on top of `seconds`; pace: 10 = each one flashes by as it is drawn, below that so many a second; rows: at once.
  */
-export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1080, equations = null, pace = 10, rows = 4, eyes = [], onProgress = () => {} } = {}) {
+export async function makeGraphTimelapse(view, { seconds = 0, lead = 0, fps = 30, size = 1080, equations = null, pace = 10, rows = 4, eyes = [], onProgress = () => {} } = {}) {
   const b = itemBounds(view.items) || view.home;
   const { W, H, P, cx, cy } = videoFrame(b, size);
   // line widths and label sizes are screen px: k keeps them in proportion to the drawing as the fitted screen shows it
@@ -332,11 +348,11 @@ export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1
     ctx.globalAlpha = 1;
   };
 
-  const total = Math.max(2, Math.round(seconds * fps));
+  const total = Math.max(2, Math.round(seconds * fps)), blank = leadFrames(lead, fps);
   // a light sketch (Brush only), inking the lines, laying in the colour, holding the finished picture
   const share = timelapseShares({ seconds, lines: lines.length, colour: colour.length, brush });
   const sketchFrames = Math.round(total * share.sketch), lineFrames = Math.round(total * share.line), colourFrames = Math.round(total * share.colour);
-  const colourSeq = colourOrder(colour);
+  const colourSeq = colourOrder(colour, { svgOrder: !view.items.some((it) => it.line) }), ends = shapeEnds(colourSeq); // (no line folder: an uploaded SVG)
   let li = 0, ci = 0;
   // the sketch: the longest strokes, thin and light, drawn quickly in the inking order; it fades out as colour comes
   const sketchCv = mk(), sctx = sketchCv.getContext("2d");
@@ -373,7 +389,9 @@ export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1
   // the length of a stroke drawn by pen time t (eased within the stroke)
   const drawnOf = (s, t) => { const t0 = sStart.get(s), l = sLen.get(s); if (t <= t0) return 0; if (t >= t0 + l) return l; return ease((t - t0) / l) * l; };
   let sketchAlpha = 1, repainted = false, shownOf = null, shownTo = 0; // shown*: how far the strip below has come
-  const frame = (f) => {
+  const frame = (n) => {
+    const f = n - blank; // the drawing's own frame number; below 0 the graph is still empty
+    if (f < 0) { octx.drawImage(paperCv, 0, 0); panel?.draw(octx, H); return; }
     if (f < sketchFrames) {
       const to = Math.round(((f + 1) / sketchFrames) * sketch.length);
       while (si < to) paint(sctx, sketch[si++]);
@@ -392,7 +410,7 @@ export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1
       }
     } else if (partial || li < lines.length) { while (li < lines.length) paint(lctx, lines[li++]); partial = null; }
     else if (f < sketchFrames + lineFrames + colourFrames) {
-      const g = f - sketchFrames - lineFrames, to = Math.round(((g + 1) / colourFrames) * colourSeq.length);
+      const g = f - sketchFrames - lineFrames, to = ends[Math.round(((g + 1) / colourFrames) * ends.length) - 1] || 0;
       while (ci < to) paint(cctx, colourSeq[ci++]);
       sketchAlpha = Math.max(0, 1 - (g + 1) / Math.max(1, colourFrames * 0.4));
       if (ci >= colourSeq.length && !repainted) {
@@ -438,7 +456,7 @@ export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1
   const free = () => { for (const c of [out, colourCv, lineCv, paperCv]) c.width = c.height = 0; };
   if (hasCodecs()) {
     let r = null;
-    try { r = await encodeWebm(W, fullH, total, fps, draw, onProgress); }
+    try { r = await encodeWebm(W, fullH, blank + total, fps, draw, onProgress); }
     catch (e) {
       // the encoder failed or hung: start over with the real-time recorder below
       console.warn("time-lapse: WebCodecs failed, recording in real time instead:", e);
@@ -458,9 +476,9 @@ export async function makeGraphTimelapse(view, { seconds = 0, fps = 30, size = 1
   const stopped = new Promise((resolve) => { rec.onstop = resolve; });
   rec.start(250);
   // paced in real time: the recorder samples the canvas as the frames are drawn
-  for (let f = 0; f < total; f++) {
+  for (let f = 0; f < blank + total; f++) {
     frame(f);
-    if (f % fps === 0) onProgress(f / total);
+    if (f % fps === 0) onProgress(f / (blank + total));
     await new Promise((r) => setTimeout(r, 1000 / fps));
   }
   rec.stop();

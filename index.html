@@ -141,6 +141,7 @@
         </div>
         <div class="dials" role="group" aria-label="Video dials">
           <div class="dial" title="How long the video is, in seconds"><label for="v-length">Length</label><input id="v-length" type="range" min="10" max="120" step="5" value="30" /><output for="v-length">30</output></div>
+          <div class="dial" title="Seconds of empty graph before the drawing starts, on top of the length"><label for="v-lead">Blank</label><input id="v-lead" type="range" min="0" max="10" step="0.5" value="0" /><output for="v-lead">0</output></div>
           <div class="dial" title="10: every function flashes by as it is drawn. Lower: only so many a second, easier to read" hidden><label for="v-pace">Pace</label><input id="v-pace" type="range" min="1" max="10" step="1" value="10" /><output for="v-pace">10</output></div>
           <div class="dial" title="How many functions are on the screen at once" hidden><label for="v-rows">Rows</label><input id="v-rows" type="range" min="2" max="6" step="1" value="4" /><output for="v-rows">4</output></div>
         </div>

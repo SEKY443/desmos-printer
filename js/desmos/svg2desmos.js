@@ -269,6 +269,37 @@ export function shapeSubpaths(el, ref = { w: 0, h: 0 }) {
   }
 }
 
+/**
+ * What a <circle>, <ellipse>, <polygon> or square-cornered <rect> is, in root user space, so that its fill can be written
+ * as that very shape: { c: [x, y], u, v } (an ellipse: centre and two conjugate half-axes, whatever the transform) or
+ * { pts } (a polygon whose edges do not cross). null for everything else.
+ */
+function primitiveOf(el, m, ref, subpaths) {
+  const a = el.attrs || {};
+  if (el.tag === "circle" || el.tag === "ellipse") {
+    const s = shapeSubpaths(el, ref)[0]?.segs;
+    if (!s) return null;
+    const rx = (s[0][0] - s[1][6]) / 2, ry = (s[0][7] - s[2][7]) / 2, cx = s[0][0] - rx, cy = s[0][1];
+    return { c: apply(m, cx, cy), u: [m[0] * rx, m[1] * rx], v: [m[2] * ry, m[3] * ry] };
+  }
+  if (el.tag !== "polygon" && el.tag !== "rect") return null;
+  if (subpaths.length !== 1 || !subpaths[0].segs.every(isStraight)) return null; // (a rect with round corners)
+  const pts = subpaths[0].segs.map((s) => [s[0], s[1]]).filter((p, i, q) => { const o = q[(i + 1) % q.length]; return Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9; });
+  return pts.length >= 3 && pts.length <= 500 && !crosses(pts) ? { pts } : null;
+}
+/** Whether two edges of a closed polygon cross or touch (a star drawn in one go): its fill rule matters then. */
+function crosses(q) {
+  const n = q.length, side = (a, b, p) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+  const on = (a, b, p) => side(a, b, p) === 0 && Math.min(a[0], b[0]) <= p[0] && p[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= p[1] && p[1] <= Math.max(a[1], b[1]);
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue; // neighbours
+    const a = q[i], b = q[i + 1], c = q[j], d = q[(j + 1) % n];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    if (on(a, b, c) || on(a, b, d) || on(c, d, a) || on(c, d, b)) return true;
+  }
+  return false;
+}
+
 // ---------- colors ----------
 const NAMED = {
   black: "#000000", white: "#ffffff", red: "#ff0000", green: "#008000", blue: "#0000ff", yellow: "#ffff00",
@@ -466,7 +497,7 @@ export function collect(root, { named } = {}) {
           // draws a list of segments with a list of line widths in one expression
           const dw = el.attrs?.["data-widths"] ? String(el.attrs["data-widths"]).trim().split(/[\s,]+/).map(Number) : null;
           const widths = dw && dw.every(Number.isFinite) ? dw.map((v) => Math.max(0, v) * scaleOf(m)) : null;
-          items.push({ kind: "shape", tag: el.tag, src: origin || el, group, flat: el.attrs?.["data-flat"] !== undefined, brush: el.attrs?.["data-brush"] !== undefined, subpaths, fill: fill && fill.alpha > 0 ? fill : null, stroke: stroke && stroke.alpha > 0 && sw > 0 ? stroke : null, strokeWidth: sw, widths, ink: el.attrs?.["data-ink"] === "1" });
+          items.push({ kind: "shape", tag: el.tag, prim: fill && fill.alpha > 0 ? primitiveOf(el, m, ref, subpaths) : null, src: origin || el, group, flat: el.attrs?.["data-flat"] !== undefined, brush: el.attrs?.["data-brush"] !== undefined, subpaths, fill: fill && fill.alpha > 0 ? fill : null, stroke: stroke && stroke.alpha > 0 && sw > 0 ? stroke : null, strokeWidth: sw, widths, ink: el.attrs?.["data-ink"] === "1" });
         }
       }
     } else if (el.tag === "text" || el.tag === "tspan") {
@@ -679,6 +710,40 @@ function reduceTo(poly, k) {
   return p;
 }
 /**
+ * The filled ellipse with semi-axes a, b turned by th, the way a person types it into Desmos: the angle in degrees inside
+ * cos and sin, the lengths as squares: ((x - h)cos(30°) + (y - k)sin(30°))²/4² + ... <= 1. A circle when a = b: ... <= r².
+ */
+function ellipseLatex(cx, cy, a, b, th) {
+  const X = term(-cx, "") ? `\\left(x${term(-cx, "")}\\right)` : "x", Y = term(-cy, "") ? `\\left(y${term(-cy, "")}\\right)` : "y", sq = (v) => `${sig(v)}^{2}`;
+  if (a === b) return `${X}^{2}+${Y}^{2}\\le ${sq(a)}`;
+  const deg = Math.round((th * 18000) / Math.PI) / 100, t = Math.abs(deg);
+  if (t === 0 || t === 90) return `\\frac{${X}^{2}}{${sq(t ? b : a)}}+\\frac{${Y}^{2}}{${sq(t ? a : b)}}\\le 1`;
+  // a turn the other way: the signs of the sines change, so the angle itself stays positive
+  const cos = `\\cos\\left(${sig(t)}\\degree\\right)`, sin = `\\sin\\left(${sig(t)}\\degree\\right)`;
+  const U = `${X}${cos}${deg > 0 ? "+" : "-"}${Y}${sin}`, V = deg > 0 ? `-${X}${sin}+${Y}${cos}` : `${X}${sin}+${Y}${cos}`;
+  return `\\frac{\\left(${U}\\right)^{2}}{${sq(a)}}+\\frac{\\left(${V}\\right)^{2}}{${sq(b)}}\\le 1`;
+}
+/**
+ * The fill of a primitive (primitiveOf; at: its points -> Desmos coordinates, dir: the same for a direction) as the shape
+ * itself: { kind, latex, box }. null when it is too thin or too small to write down well.
+ */
+function primitiveShape(prim, at, dir) {
+  if (prim.pts) {
+    const q = prim.pts.map(at), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+    if (Math.abs(signedArea(q)) < 1e-6) return null;
+    return { kind: "polygon", latex: `\\operatorname{polygon}\\left(${q.map((p) => `\\left(${sig(p[0])},${sig(p[1])}\\right)`).join(",")}\\right)`, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  }
+  // the ellipse c + u cos t + v sin t: its axes are the eigenvectors of u u' + v v'
+  const [cx, cy] = at(prim.c), u = dir(prim.u), v = dir(prim.v);
+  const p = u[0] * u[0] + v[0] * v[0], q = u[0] * u[1] + v[0] * v[1], r = u[1] * u[1] + v[1] * v[1], disc = Math.hypot((p - r) / 2, q);
+  let a = Math.sqrt((p + r) / 2 + disc), b = Math.abs(u[0] * v[1] - u[1] * v[0]) / a;
+  if (!(b > 0.01) || a / b > 200) return null;
+  const round = a - b < 1e-6 * a;
+  if (round) a = b = (a + b) / 2;
+  const hw = Math.sqrt(p), hh = Math.sqrt(r);
+  return { kind: round ? "circle" : "ellipse", latex: ellipseLatex(cx, cy, a, b, 0.5 * Math.atan2(2 * q, p - r)), box: [cx - hw, cy - hh, cx + hw, cy + hh] };
+}
+/**
  * The simplest shape that covers a polygon (Desmos coordinates) with intersection over union >= minIoU:
  * circle, ellipse (with the polygon's own area and second moments, rotated as needed), triangle or quadrilateral.
  * Returns { kind, latex } (the latex fills: an inequality or polygon()), or null to keep the polygon.
@@ -706,19 +771,13 @@ export function simpleShape(poly, minIoU = 0.9) {
   const box = [Math.min(bx0, cx - pad), Math.min(by0, cy - pad), Math.max(bx1, cx + pad), Math.max(by1, cy + pad)];
   const inEll = (x, y) => { const u = (x - cx) * co + (y - cy) * si, v = -(x - cx) * si + (y - cy) * co; return (u * u) / (a * a) + (v * v) / (b * b) <= 1; };
   const wide = (b) => [Math.min(b[0], bx0), Math.min(b[1], by0), Math.max(b[2], bx1), Math.max(b[3], by1)]; // never smaller than the polygon
-  const X = term(-cx, "") ? `\\left(x${term(-cx, "")}\\right)` : "x", Y = term(-cy, "") ? `\\left(y${term(-cy, "")}\\right)` : "y";
   if (overlap(poly, inEll, box) >= minIoU) {
     if (b / a > 0.93) {
       const r = Math.sqrt(a * b);
-      return { kind: "circle", latex: `${X}^{2}+${Y}^{2}\\le ${sig(r * r)}`, box: wide([cx - r, cy - r, cx + r, cy + r]) };
+      return { kind: "circle", latex: ellipseLatex(cx, cy, r, r, 0), box: wide([cx - r, cy - r, cx + r, cy + r]) };
     }
     const hw = Math.hypot(a * co, b * si), hh = Math.hypot(a * si, b * co), ebox = wide([cx - hw, cy - hh, cx + hw, cy + hh]);
-    if (Math.abs(si) < 0.02 || Math.abs(co) < 0.02) {
-      const [ax, by] = Math.abs(si) < 0.02 ? [a, b] : [b, a];
-      return { kind: "ellipse", latex: `\\frac{${X}^{2}}{${sig(ax * ax)}}+\\frac{${Y}^{2}}{${sig(by * by)}}\\le 1`, box: ebox };
-    }
-    const U = `\\left(${sig(co)}${X}${term(si, Y)}\\right)`, V = `\\left(${sig(-si)}${X}${term(co, Y)}\\right)`;
-    return { kind: "ellipse", latex: `\\frac{${U}^{2}}{${sig(a * a)}}+\\frac{${V}^{2}}{${sig(b * b)}}\\le 1`, box: ebox };
+    return { kind: "ellipse", latex: ellipseLatex(cx, cy, a, b, th), box: ebox };
   }
   for (const k of [3, 4]) {
     if (poly.length <= k) continue;
@@ -894,6 +953,7 @@ export function mergedStripsLatex(strips, ax = 0) {
 }
 
 // ---------- Desmos expressions ----------
+const PRIMITIVES_MAX = 500; // each is an expression of its own: a picture of thousands of dots stays a few lists
 /**
  * Build Desmos expression objects (for calculator.setExpressions) from an SVG element tree.
  * opts: { pxPerUnit (screen px per SVG unit, for stroke width; number or (view) => number), crop: [x,y,w,h] in SVG units,
@@ -901,6 +961,8 @@ export function mergedStripsLatex(strips, ax = 0) {
  *         size (default 20): the drawing is centred on the origin and its longer side scaled to `size` Desmos units;
  *         size: null keeps raw SVG coordinates (only y flipped),
  *         dropBackground (default true): skip a near-white unstroked shape covering >= 90% of the view,
+ *         primitives (default false; the page turns it on): fill <circle>, <ellipse>, <polygon> and square-cornered <rect> as
+ *         that very shape (x^2 + y^2 <= r^2, polygon(...)), one expression each; past PRIMITIVES_MAX of them as any other fill,
  *         src: also give every expression dpSrc, the index of the source shape of it (or of each list element) }
  */
 export function toDesmos(root, opts = {}) {
@@ -996,6 +1058,7 @@ export function toDesmos(root, opts = {}) {
     return out;
   };
   stats.background = 0;
+  const primitives = opts.primitives && items.reduce((c, it) => c + (it.prim ? 1 : 0), 0) <= PRIMITIVES_MAX;
   mark = exprs.length;
   for (const it of items) {
     tag(); cur++;
@@ -1022,7 +1085,14 @@ export function toDesmos(root, opts = {}) {
     // data-ink: a solid black shape (black hair, a lash, a pupil): ink, not colouring; it stays when fills are off
     if (it.fill && (opts.fills !== false || it.ink)) {
       closeLines(); // a fill may cover earlier lines: they stay before it
-      const sampled = it.subpaths.map((sp) => samplePolygon(sp.segs, tol)).filter((q) => q.length >= 3);
+      const own = primitives && it.prim ? primitiveShape(it.prim, (p) => [X(p[0]), Y(p[1])], (d) => [d[0] * k, -d[1] * k]) : null;
+      if (own) {
+        stats.fills++;
+        stats[own.kind + "s"] = (stats[own.kind + "s"] || 0) + 1;
+        exprs.push({ folderId: folderFor(it.group), id: id("s"), latex: own.latex, color: it.fill.hex, fillOpacity: num(Math.min(1, it.fill.alpha)), lineOpacity: 0, lineWidth: 0.1 });
+        barrier(own.box, null);
+      }
+      const sampled = own ? [] : it.subpaths.map((sp) => samplePolygon(sp.segs, tol)).filter((q) => q.length >= 3);
       if (opts.regions && sampled.length) {
         // the whole block (holes included) as regions between two functions, unless one simple shape fits it
         const sh = opts.shapes && sampled.length === 1 ? simpleShape(sampled[0].map((p) => [X(p[0]), Y(p[1])]), opts.shapeIoU ?? 0.9) : null;

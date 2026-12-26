@@ -3,7 +3,7 @@
 // svg2desmos writes:
 //   y = f(x) {a <= x <= b}, x = g(y) {...}              curves (lines, parabolas; lists draw several curves)
 //   f(x) <= y <= g(x) {a <= x <= b}                       filled strips (piecewise {x < c: ..., ...} allowed)
-//   conic inequalities (circles, rotated ellipses)        filled shapes
+//   conic inequalities (circles, ellipses turned with cos(30°), sin(30°))   filled shapes
 //   polygon((x, y), ...), polygon([xs], [ys])             filled polygons
 //   (X(t), Y(t)) with a parametric domain                 curves (B_{dp}(a,b,c,d,t): a function defined in the list)
 //   (x, y) with a label                                   text
@@ -16,6 +16,7 @@ const TOKENS = [
   [/^\\left\\\{/, "{{"], [/^\\right\\\}/, "}}"], [/^\\left\|/, "|"], [/^\\right\|/, "|"],
   [/^\\le(?![a-z])/, "<="], [/^\\ge(?![a-z])/, ">="], [/^\\lt(?![a-z])/, "<"], [/^\\gt(?![a-z])/, ">"],
   [/^\\cdot(?![a-z])/, "*"], [/^\\frac(?![a-z])/, "frac"], [/^\\operatorname\{([a-z]+)\}/, "id"],
+  [/^\\(cos|sin|degree)(?![a-z])/, "id"],
   [/^([A-Za-z])_\{([A-Za-z0-9]+)\}/, "id"], [/^([A-Za-z])/, "id"],
   [/^(\d+\.?\d*|\.\d+)/, "num"], [/^<=/, "<="], [/^>=/, ">="],
   [/^[()[\]{}^,:=<>+\-*/]/, "op"],
@@ -45,7 +46,7 @@ export function tokenize(src) {
 }
 
 // ---------- LaTeX subset: parser (recursive descent into a small AST) ----------
-const FUNCTIONS = new Set(["polygon"]);
+const FUNCTIONS = new Set(["polygon", "cos", "sin"]);
 const REL = new Set(["=", "<=", "<", ">=", ">"]);
 
 export function parse(src, userFns = new Set()) {
@@ -96,6 +97,7 @@ export function parse(src, userFns = new Set()) {
         next(); const args = items(")"); expect(")");
         return { k: "call", name: t.v, args };
       }
+      if (t.v === "degree") return { k: "num", v: Math.PI / 180 }; // 30° is 30 times this
       return { k: "var", name: t.v };
     }
     if (t.t === "(") { const xs = items(")"); expect(")"); return xs.length === 1 ? xs[0] : { k: "tuple", items: xs }; }
@@ -169,6 +171,7 @@ export function evaluate(node, env, fns = {}) {
       return Array.from({ length: n }, (_, i) => one(i));
     }
     case "call": {
+      if (node.name === "cos" || node.name === "sin") return map1(ev(node.args[0]), Math[node.name]); // radians, as in a new Desmos graph
       const f = fns[node.name];
       if (!f) throw new Error(`unknown function ${node.name}`);
       const args = node.args.map(ev), local = { ...env };

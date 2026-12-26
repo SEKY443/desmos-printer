@@ -36,15 +36,16 @@ export function toReadable(latex) {
   s = s.replace(/\\left\[/g, "[").replace(/\\right\]/g, "]");
   s = fracsToSlash(s);
   s = s.replace(/\\le(?![a-z])\s*/g, "≤").replace(/\\ge(?![a-z])\s*/g, "≥").replace(/\\lt(?![a-z])\s*/g, "<").replace(/\\gt(?![a-z])\s*/g, ">");
-  s = s.replace(/\\cdot\s*/g, "·");
+  s = s.replace(/\\cdot\s*/g, "·").replace(/\\degree\s*/g, "°").replace(/\\(cos|sin)/g, "$1");
   s = s.replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³").replace(/\^\{([^{}]*)\}/g, "^$1");
   s = s.replace(/\s+/g, "");
   s = s.replace(/--/g, "+").replace(/\+-/g, "-");
+  s = s.replace(/([xy])(cos|sin)/g, "$1#$2"); // x cos(30°), not xcos(30°)
   // spacing: around relations, around binary + and - (after an operand), after commas, before a restriction
   s = s.replace(/(≤|≥|=|<|>)/g, " $1 ");
   s = s.replace(/([\w)\]²³.])([+-])/g, "$1 $2 ");
   s = s.replace(/,/g, ", ").replace(/([^\s(])\{/g, "$1 {");
-  return dropZeroTerms(s.replace(/\s+/g, " ").trim());
+  return dropZeroTerms(s.replace(/#/g, " ").replace(/\s+/g, " ").trim());
 }
 
 /** Leave out terms that are zero (0(x - a)², 0x) and a zero shift ((x - 0)² is x²): svg2desmos writes every piece
@@ -81,6 +82,7 @@ export function fromReadable(text) {
   s = slashToFracs(s);
   s = s.replace(/²/g, `^${LB}2${RB}`).replace(/³/g, `^${LB}3${RB}`).replace(/\^(-?\d+\.?\d*|\.\d+|[a-z])/g, `^${LB}$1${RB}`);
   s = s.replace(/≤/g, "\\le ").replace(/≥/g, "\\ge ").replace(/[·*]/g, "\\cdot ");
+  s = s.replace(/°/g, "\\degree ").replace(/(cos|sin)\(/g, "\\$1(");
   s = s.replace(/\bpolygon\(/g, `\\operatorname${LB}polygon${RB}(`).replace(/(^|[^A-Za-z_\\])B\(/g, `$1B_${LB}dp${RB}(`);
   s = s.replace(/\(/g, "\\left(").replace(/\)/g, "\\right)").replace(/\[/g, "\\left[").replace(/\]/g, "\\right]");
   s = s.replace(/\{/g, "\\left\\{").replace(/\}/g, "\\right\\}");

@@ -28,6 +28,7 @@ export async function drawInDesmos(svgText, { fit = true } = {}) {
     fills: $("o-fill").checked, strokes: $("o-stroke").checked, text: $("o-text").checked,
     // always written as school functions: lines as y = mx + b / parabolas, colour blocks as f(x) <= y <= g(x)
     school: true, regions: true, shapes: false,
+    primitives: true, // an uploaded SVG's circles, ellipses, rects and polygons are filled as what they are (Print writes only paths)
     // same-colour line pieces as one list expression (much faster to draw); ?debug can switch it off to compare
     merge: !(DEBUG && window.__dpNoMerge),
     src: true, // dpSrc: the graph screen selects whole shapes (dropped from the Desmos export)

@@ -107,10 +107,10 @@ $("make-video").onclick = recordTimelapse;
 function videoOptions() {
   const functions = $("v-functions").checked;
   for (const id of ["v-pace", "v-rows"]) $(id).closest(".dial").hidden = !functions;
-  return { seconds: videoLength ? +$("v-length").value : 0, equations: functions ? state.exprs : null, pace: +$("v-pace").value, rows: +$("v-rows").value, eyes: state.eyes };
+  return { seconds: videoLength ? +$("v-length").value : 0, lead: +$("v-lead").value, equations: functions ? state.exprs : null, pace: +$("v-pace").value, rows: +$("v-rows").value, eyes: state.eyes };
 }
 let videoLength = false; // the Length dial was turned (else: by the number of pieces)
-for (const id of ["v-functions", "v-length", "v-pace", "v-rows"]) $(id).onchange = () => {
+for (const id of ["v-functions", "v-length", "v-lead", "v-pace", "v-rows"]) $(id).onchange = () => {
   if (id === "v-length") videoLength = true;
   videoOptions();
   if (state.makingVideo) state.videoAgain = true; else recordTimelapse();

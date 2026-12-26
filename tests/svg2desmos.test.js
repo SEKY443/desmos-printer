@@ -304,7 +304,7 @@ test("simpleShape: circles, ellipses and triangles are recognised; an irregular 
   const circ = Array.from({ length: 40 }, (_, i) => [2 + 3 * Math.cos((i * Math.PI) / 20), 1 + 3 * Math.sin((i * Math.PI) / 20)]);
   const c = simpleShape(circ, 0.9);
   assert.equal(c.kind, "circle");
-  assert.match(c.latex, /^\\left\(x-2\\right\)\^\{2\}\+\\left\(y-1\\right\)\^\{2\}\\le 8\.9\d*$/);
+  assert.match(c.latex, /^\\left\(x-2\\right\)\^\{2\}\+\\left\(y-1\\right\)\^\{2\}\\le 2\.9\d*\^\{2\}$/);
   const ell = Array.from({ length: 40 }, (_, i) => [5 * Math.cos((i * Math.PI) / 20), 1.5 * Math.sin((i * Math.PI) / 20)]);
   assert.equal(simpleShape(ell, 0.9).kind, "ellipse");
   assert.equal(simpleShape([[0, 0], [2, 0.02], [4, 0], [3, 1], [2, 2], [1, 1]], 0.9).kind, "triangle");

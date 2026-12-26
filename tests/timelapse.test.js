@@ -108,3 +108,8 @@ test("humanOrder: with the eyes known they come first, one after the other, the 
   assert.deepEqual(order.slice(0, 3), [5, 2, 3]);
   assert.deepEqual([...order].sort(), [1, 2, 3, 4, 5, 6], "nothing is lost");
 });
+
+test("leadFrames: the empty graph before the drawing, none by default", async () => {
+  const { leadFrames } = await import("../js/page/timelapse.js");
+  assert.deepEqual([0, 2.5, "3", undefined, -1, NaN, 99].map((s) => leadFrames(s, 30)), [0, 75, 90, 0, 0, 0, 900]);
+});
